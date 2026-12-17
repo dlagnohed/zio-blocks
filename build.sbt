@@ -199,17 +199,17 @@ lazy val testJVMScala2Command =
   "typeidJVM/test; maybeJVM/test; chunkJVM/test; markdownJVM/test; schemaJVM/test"
 
 lazy val testJVMScala3Command =
-  "typeidJVM/test; maybeJVM/test; chunkJVM/test; markdownJVM/test; combinatorsJVM/test; ringbufferJVM/test; schemaJVM/test; scaladoc-check/test; streamsJVM/test; schema-toonJVM/test; schema-messagepackJVM/test; schema-avro/test; " +
+  "typeidJVM/test; maybeJVM/test; chunkJVM/test; markdownJVM/test; combinatorsJVM/test; ringbufferJVM/test; schemaJVM/test; scaladoc-check/test; streamsJVM/test; schema-toonJVM/test; schema-messagepackJVM/test; schema-protobufJVM/test; schema-avro/test; " +
     "schema-thrift/test; schema-bson/test; schema-xmlJVM/test; schema-yamlJVM/test; schema-csvJVM/test; contextJVM/test; scopeJVM/test; muxJVM/test; mediatypeJVM/test; http-modelJVM/test; " +
     "http-model-schemaJVM/test; configJVM/test; config-yamlJVM/test; config-jsonJVM/test; config-hoconJVM/test; endpointJVM/test; openapiJVM/test; smithy/test; sqlJVM/test; sql-zio/test; scaladoc-check-scala3/test; codegen/test; htmlJVM/test; datastarJVM/test; htmxJVM/test; asyncJVM/test; dataMigrationJVM/test; projectionJVM/test; jwtJVM/test" +
     whenJdkAtLeast(25, "telemetryJVM/test; otel/test; scaladoc-check-jdk21/test")
 
 lazy val testJSScala3Command =
-  "typeidJS/test; maybeJS/test; chunkJS/test; markdownJS/test; combinatorsJS/test; ringbufferJS/test; schemaJS/test; streamsJS/test; schema-toonJS/test; schema-messagepackJS/test; openapiJS/test; " +
+  "typeidJS/test; maybeJS/test; chunkJS/test; markdownJS/test; combinatorsJS/test; ringbufferJS/test; schemaJS/test; streamsJS/test; schema-toonJS/test; schema-messagepackJS/test; schema-protobufJS/test; openapiJS/test; " +
     "schema-xmlJS/test; schema-yamlJS/test; schema-csvJS/test; contextJS/test; scopeJS/test; muxJS/test; mediatypeJS/test; http-modelJS/test; http-model-schemaJS/test; configJS/test; config-yamlJS/test; config-jsonJS/test; config-hoconJS/test; endpointJS/test; sqlJS/test; htmlJS/test; datastarJS/test; htmxJS/test; asyncJS/test; dataMigrationJS/test; jwtJS/test"
 
 lazy val testJS1Scala3Command =
-  "typeidJS/test; maybeJS/test; chunkJS/test; markdownJS/test; combinatorsJS/test; ringbufferJS/test; schemaJS/test; streamsJS/test; schema-toonJS/test; schema-messagepackJS/test; asyncJS/test"
+  "typeidJS/test; maybeJS/test; chunkJS/test; markdownJS/test; combinatorsJS/test; ringbufferJS/test; schemaJS/test; streamsJS/test; schema-toonJS/test; schema-messagepackJS/test; schema-protobufJS/test; asyncJS/test"
 
 lazy val testJS2Scala3Command =
   "openapiJS/test; schema-xmlJS/test; schema-yamlJS/test; schema-csvJS/test; contextJS/test; scopeJS/test; mediatypeJS/test; http-modelJS/test; http-model-schemaJS/test; configJS/test; config-yamlJS/test; config-jsonJS/test; config-hoconJS/test; endpointJS/test; sqlJS/test; htmlJS/test; datastarJS/test; htmxJS/test; jwtJS/test"
@@ -219,17 +219,17 @@ lazy val docJVMScala2Command =
   "typeidJVM/doc; maybeJVM/doc; chunkJVM/doc; markdownJVM/doc; schemaJVM/doc"
 
 lazy val docJVMScala3Command =
-  "typeidJVM/doc; maybeJVM/doc; chunkJVM/doc; markdownJVM/doc; combinatorsJVM/doc; ringbufferJVM/doc; schemaJVM/doc; streamsJVM/doc; schema-toonJVM/doc; schema-messagepackJVM/doc; schema-avro/doc; " +
+  "typeidJVM/doc; maybeJVM/doc; chunkJVM/doc; markdownJVM/doc; combinatorsJVM/doc; ringbufferJVM/doc; schemaJVM/doc; streamsJVM/doc; schema-toonJVM/doc; schema-messagepackJVM/doc; schema-protobufJVM/doc; schema-avro/doc; " +
     "schema-thrift/doc; schema-bson/doc; schema-xmlJVM/doc; schema-yamlJVM/doc; schema-csvJVM/doc; contextJVM/doc; scopeJVM/doc; muxJVM/doc; mediatypeJVM/doc; http-modelJVM/doc; " +
     "http-model-schemaJVM/doc; openapiJVM/doc; smithy/doc; sqlJVM/doc; sql-zio/doc; codegen/doc; htmlJVM/doc; datastarJVM/doc; htmxJVM/doc; asyncJVM/doc; dataMigrationJVM/doc; projectionJVM/doc; jwtJVM/doc" +
     whenJdkAtLeast(25, "telemetryJVM/doc; otel/doc")
 
 lazy val docJSScala3Command =
-  "typeidJS/doc; maybeJS/doc; chunkJS/doc; markdownJS/doc; combinatorsJS/doc; ringbufferJS/doc; schemaJS/doc; streamsJS/doc; schema-toonJS/doc; schema-messagepackJS/doc; openapiJS/doc; " +
+  "typeidJS/doc; maybeJS/doc; chunkJS/doc; markdownJS/doc; combinatorsJS/doc; ringbufferJS/doc; schemaJS/doc; streamsJS/doc; schema-toonJS/doc; schema-messagepackJS/doc; schema-protobufJS/doc; openapiJS/doc; " +
     "schema-xmlJS/doc; schema-yamlJS/doc; schema-csvJS/doc; contextJS/doc; scopeJS/doc; muxJS/doc; mediatypeJS/doc; http-modelJS/doc; http-model-schemaJS/doc; sqlJS/doc; htmlJS/doc; datastarJS/doc; htmxJS/doc; asyncJS/doc; dataMigrationJS/doc; jwtJS/doc"
 
 lazy val docJSScala3Batch1Command =
-  "typeidJS/doc; maybeJS/doc; chunkJS/doc; markdownJS/doc; combinatorsJS/doc; ringbufferJS/doc; schemaJS/doc; streamsJS/doc; schema-toonJS/doc; schema-messagepackJS/doc; openapiJS/doc; asyncJS/doc"
+  "typeidJS/doc; maybeJS/doc; chunkJS/doc; markdownJS/doc; combinatorsJS/doc; ringbufferJS/doc; schemaJS/doc; streamsJS/doc; schema-toonJS/doc; schema-messagepackJS/doc; schema-protobufJS/doc; openapiJS/doc; asyncJS/doc"
 
 lazy val docJSScala3Batch2Command =
   "schema-xmlJS/doc; schema-yamlJS/doc; schema-csvJS/doc; contextJS/doc; scopeJS/doc; mediatypeJS/doc; http-modelJS/doc; http-model-schemaJS/doc; endpointJS/doc; sqlJS/doc; htmlJS/doc; datastarJS/doc; htmxJS/doc; jwtJS/doc"
@@ -291,6 +291,8 @@ lazy val root = project
     `schema-avro`,
     `schema-messagepack`.jvm,
     `schema-messagepack`.js,
+    `schema-protobuf`.jvm,
+    `schema-protobuf`.js,
     `schema-thrift`,
     `schema-bson`,
     codegen,
@@ -1278,6 +1280,56 @@ lazy val `schema-messagepack` = crossProject(JSPlatform, JVMPlatform)
     )
   )
 
+lazy val `schema-protobuf` = crossProject(JSPlatform, JVMPlatform)
+  .crossType(CrossType.Full)
+  .settings(stdSettings("zio-blocks-schema-protobuf"))
+  .settings(crossProjectSettings)
+  .settings(buildInfoSettings("zio.blocks.schema.protobuf"))
+  .enablePlugins(BuildInfoPlugin)
+  // New and unreleased: no earlier artifact exists, so MiMa has nothing to compare against yet.
+  .jvmSettings(mimaPreviousArtifacts := Set())
+  .jsSettings(jsSettings)
+  .dependsOn(schema % "compile->compile;test->test")
+  .settings(
+    libraryDependencies ++= Seq(
+      "dev.zio" %%% "zio-test"     % "2.1.28" % Test,
+      "dev.zio" %%% "zio-test-sbt" % "2.1.28" % Test
+    )
+  ) // coverage minimums: the stdSettings defaults (95 / 90)
+  .jvmSettings(
+    // Test-only, both approved: protobuf-java reads and writes the module's bytes, and Google's
+    // protoc compiler checks every generated .proto file. protoc is a native binary: an `exe`
+    // artifact for this machine's OS and CPU, which never lands on the classpath.
+    libraryDependencies ++= Seq("com.google.protobuf" % "protobuf-java" % ProtobufVersion % Test) ++
+      hostProtocClassifier.toSeq.map { classifier =>
+        ("com.google.protobuf" % "protoc" % ProtobufVersion % Test)
+          .artifacts(Artifact("protoc", "exe", "exe", classifier))
+      },
+    // Hands protoc to the tests: copies it out of the coursier cache (which CI restores and other
+    // builds share, so it stays untouched) into target/protoc, makes the copy executable and writes
+    // its path to the test resource protoc-path.txt, left empty where Maven Central has no binary.
+    Test / resourceGenerators += Def.task {
+      // Every `.value` stays at the top: sbt's task macro rejects them inside the lambda below.
+      val report    = update.value
+      val protocDir = target.value / "protoc"
+      val out       = (Test / resourceManaged).value / "zio" / "blocks" / "schema" / "protobuf" / "protoc-path.txt"
+      val path      = hostProtocClassifier.fold("") { classifier =>
+        val name   = s"protoc-$ProtobufVersion-$classifier.exe"
+        val cached = report.allFiles.find(_.getName == name).getOrElse(sys.error(s"update did not resolve $name"))
+        val exe    = protocDir / name
+        if (!exe.exists || exe.length != cached.length) IO.copyFile(cached, exe)
+        if (!exe.setExecutable(true, false)) sys.error(s"Could not make $exe executable")
+        exe.getAbsolutePath
+      }
+      IO.write(out, path)
+      Seq(out)
+    }.taskValue
+  )
+  .jsSettings(
+    Compile / scalaJSLinkerConfig ~= (_.withOptimizer(false).withParallel(false)),
+    Test / scalaJSLinkerConfig ~= (_.withOptimizer(false).withParallel(false))
+  )
+
 lazy val `schema-toon` = crossProject(JSPlatform, JVMPlatform)
   .crossType(CrossType.Pure)
   .settings(stdSettings("zio-blocks-schema-toon"))
@@ -1454,6 +1506,7 @@ lazy val scaladocCheckedModules: Seq[Project] =
     `http-model`.jvm,
     `http-model-schema`.jvm,
     `schema-messagepack`.jvm,
+    `schema-protobuf`.jvm,
     html.jvm,
     markdown.jvm,
     async.jvm,
@@ -1775,6 +1828,7 @@ lazy val docs = project
       `schema-bson`,
       `schema-csv`.jvm,
       `schema-messagepack`.jvm,
+      `schema-protobuf`.jvm,
       `schema-thrift`,
       `schema-toon`.jvm,
       `schema-xml`.jvm,
@@ -2026,6 +2080,7 @@ lazy val docs = project
     `schema-toon`.jvm,
     `schema-avro`,
     `schema-messagepack`.jvm,
+    `schema-protobuf`.jvm,
     `schema-thrift`,
     `schema-bson`,
     `schema-xml`.jvm,

@@ -23,6 +23,52 @@ object BuildHelper {
   val MavenCentralFallback = "https://repo.maven.apache.org/maven2/"
 
   /**
+   * The protobuf release whose `protobuf-java` jar and `protoc` binary the `schema-protobuf` JVM
+   * tests use. Both come from the same release, so they move together. When bumping it, check the
+   * classifiers in `ProtocClassifiers` on Maven Central.
+   */
+  val ProtobufVersion: String = "4.37.0"
+
+  /** The classifiers Maven Central has a `com.google.protobuf:protoc` binary for, at `ProtobufVersion`. */
+  val ProtocClassifiers: Set[String] = Set(
+    "linux-x86_64",
+    "linux-aarch_64",
+    "linux-ppcle_64",
+    "linux-s390_64",
+    "linux-x86_32",
+    "osx-x86_64",
+    "osx-aarch_64",
+    "windows-x86_64",
+    "windows-x86_32"
+  )
+
+  /**
+   * The protoc classifier of a machine (`os.name`, `os.arch`), named as os-maven-plugin names it
+   * (`linux-x86_64`, `osx-aarch_64`), or `None` where Maven Central has no protoc binary for it.
+   */
+  def protocClassifier(osName: String, osArch: String): Option[String] = {
+    val os = osName.toLowerCase(java.util.Locale.ROOT) match {
+      case n if n.startsWith("linux")   => "linux"
+      case n if n.startsWith("mac")     => "osx"
+      case n if n.startsWith("windows") => "windows"
+      case n                            => n
+    }
+    val arch = osArch.toLowerCase(java.util.Locale.ROOT) match {
+      case "amd64" | "x86_64"                        => "x86_64"
+      case "aarch64" | "arm64"                       => "aarch_64"
+      case "ppc64le"                                 => "ppcle_64"
+      case "s390x"                                   => "s390_64"
+      case "x86" | "i386" | "i486" | "i586" | "i686" => "x86_32"
+      case a                                         => a
+    }
+    Some(s"$os-$arch").filter(ProtocClassifiers)
+  }
+
+  /** The protoc classifier of the machine sbt runs on. */
+  lazy val hostProtocClassifier: Option[String] =
+    protocClassifier(System.getProperty("os.name", ""), System.getProperty("os.arch", ""))
+
+  /**
    * The legacy Scala 2.13 lane.
    *
    * 2.13 is kept only for the foundation modules (`chunk`, `typeid`, `maybe`,
