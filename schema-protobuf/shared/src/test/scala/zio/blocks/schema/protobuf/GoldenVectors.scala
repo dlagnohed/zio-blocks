@@ -16,7 +16,10 @@
 
 package zio.blocks.schema.protobuf
 
+import zio.blocks.chunk.Chunk
+import zio.blocks.maybe.Maybe
 import zio.blocks.schema.{Modifier, Schema}
+import zio.blocks.typeid.TypeId
 import java.time._
 import java.util.{Currency, UUID}
 
@@ -77,6 +80,168 @@ object GoldenVectors {
   object LongField {
     implicit val schema: Schema[LongField] = Schema.derived
   }
+
+  case class Optionals(a: Option[Int], b: Option[String], c: Option[Point])
+  object Optionals {
+    implicit val schema: Schema[Optionals] = Schema.derived
+  }
+
+  case class Maybes(a: Maybe[Int], b: Maybe[String])
+  object Maybes {
+    implicit val schema: Schema[Maybes] = Schema.derived
+  }
+
+  case class Repeated(ints: List[Int], doubles: Vector[Double], flags: Array[Boolean], names: List[String])
+  object Repeated {
+    implicit val schema: Schema[Repeated] = Schema.derived
+  }
+
+  case class Blobs(chunk: Chunk[Byte], array: Array[Byte])
+  object Blobs {
+    implicit val schema: Schema[Blobs] = Schema.derived
+  }
+
+  case class StringMap(m: Map[String, Int])
+  object StringMap {
+    implicit val schema: Schema[StringMap] = Schema.derived
+  }
+
+  case class DoubleMap(m: Map[Double, String])
+  object DoubleMap {
+    implicit val schema: Schema[DoubleMap] = Schema.derived
+  }
+
+  case class PointMap(m: Map[Point, Int])
+  object PointMap {
+    implicit val schema: Schema[PointMap] = Schema.derived
+  }
+
+  enum Color derives Schema {
+    case Red, Green, Blue
+  }
+
+  case class Paint(color: Color, colors: List[Color])
+  object Paint {
+    implicit val schema: Schema[Paint] = Schema.derived
+  }
+
+  sealed trait Tone
+  object Tone {
+    sealed trait Warm extends Tone
+    case object Red    extends Warm
+    case object Orange extends Warm
+    case object Blue   extends Tone
+
+    implicit val schema: Schema[Tone] = Schema.derived
+  }
+
+  enum Op derives Schema {
+    case Minus
+    @Modifier.config("protobuf.field-id", "-1") case `+`
+    @Modifier.config("protobuf.field-id", "-2147483648") case `-`
+  }
+
+  case class Ops(ops: List[Op])
+  object Ops {
+    implicit val schema: Schema[Ops] = Schema.derived
+  }
+
+  case class OptOpt(o: Option[Option[Int]])
+  object OptOpt {
+    implicit val schema: Schema[OptOpt] = Schema.derived
+  }
+
+  case class OptList(o: Option[List[Int]])
+  object OptList {
+    implicit val schema: Schema[OptList] = Schema.derived
+  }
+
+  case class ListOpt(xs: List[Option[Int]])
+  object ListOpt {
+    implicit val schema: Schema[ListOpt] = Schema.derived
+  }
+
+  case class ListList(xs: List[List[Int]])
+  object ListList {
+    implicit val schema: Schema[ListList] = Schema.derived
+  }
+
+  case class ListOfMaps(xs: List[Map[String, Int]])
+  object ListOfMaps {
+    implicit val schema: Schema[ListOfMaps] = Schema.derived
+  }
+
+  case class MapList(m: Map[String, List[Int]])
+  object MapList {
+    implicit val schema: Schema[MapList] = Schema.derived
+  }
+
+  case class EitherOpt(e: Either[Option[Int], String])
+  object EitherOpt {
+    implicit val schema: Schema[EitherOpt] = Schema.derived
+  }
+
+  case class Age(years: Int)
+  object Age {
+    implicit val typeId: TypeId[Age] = TypeId.of[Age]
+    implicit val schema: Schema[Age] = Schema[Int].transform[Age](Age(_), _.years)
+  }
+
+  case class Person(age: Age, ages: List[Age], best: Option[Age])
+  object Person {
+    implicit val schema: Schema[Person] = Schema.derived
+  }
+
+  case class Node(next: Option[Node])
+  object Node {
+    implicit val schema: Schema[Node] = Schema.derived
+  }
+
+  case class Tree(value: Int, children: List[Tree])
+  object Tree {
+    implicit val schema: Schema[Tree] = Schema.derived
+  }
+
+  sealed trait Expr
+  object Expr {
+    case class Lit(value: Int)              extends Expr
+    case class Add(left: Expr, right: Expr) extends Expr
+
+    implicit val schema: Schema[Expr] = Schema.derived
+  }
+
+  sealed trait Shape
+  object Shape {
+    case class Circle(radius: Double) extends Shape
+    sealed trait Named                extends Shape
+    case object A                     extends Named
+    case object B                     extends Named
+
+    implicit val schema: Schema[Shape] = Schema.derived
+  }
+
+  case class IntList(xs: List[Int])
+  object IntList {
+    implicit val schema: Schema[IntList] = Schema.derived
+  }
+
+  case class LongList(xs: List[Long])
+  object LongList {
+    implicit val schema: Schema[LongList] = Schema.derived
+  }
+
+  case class IntKeyMap(m: Map[Int, String])
+  object IntKeyMap {
+    implicit val schema: Schema[IntKeyMap] = Schema.derived
+  }
+
+  case class LongKeyMap(m: Map[Long, String])
+  object LongKeyMap {
+    implicit val schema: Schema[LongKeyMap] = Schema.derived
+  }
+
+  /** The schema of the union `Int | String`, whose members are `string string = 1;` and `int32 int = 2;`. */
+  val unionSchema: Schema[Int | String] = Schema.derived
 
   private[this] def vector[A](name: String, value: A, hex: String)(implicit schema: Schema[A]): GoldenVector[A] =
     GoldenVector(name, value, ProtobufTestUtils.codecOf[A], hex, value)
@@ -328,6 +493,208 @@ object GoldenVectors {
     GoldenVector("sfixed64 root -1", -1L, ProtobufCodec.sfixed64Codec, "09 ff ff ff ff ff ff ff ff", -1L)
   )
 
+  /** Options and maybes: `None` is left out and `Some(0)` is written. */
+  val options: List[GoldenVector[?]] = List(
+    vector("Optionals all None", Optionals(None, None, None), ""),
+    vector("Optionals Some of zero", Optionals(Some(0), Some(""), Some(Point(0, 0))), "08 00 12 00 1a 00"),
+    vector(
+      "Optionals Some",
+      Optionals(Some(-1), Some("a"), Some(Point(1, 2))),
+      s"08 $minusOne32 12 01 61 1a 04 08 01 10 02"
+    ),
+    vector("Option[Int] root None", Option.empty[Int], ""),
+    vector("Option[Int] root Some(0)", Some(0): Option[Int], "08 00"),
+    vector("Option[Int] root Some(150)", Some(150): Option[Int], "08 96 01"),
+    vector("Option[String] root Some empty", Some(""): Option[String], "0a 00"),
+    vector("Maybes absent", Maybes(Maybe.absent, Maybe.absent), ""),
+    vector("Maybes present zero", Maybes(Maybe.present(0), Maybe.present("")), "08 00 12 00"),
+    vector("Maybes present", Maybes(Maybe.present(7), Maybe.present("b")), "08 07 12 01 62")
+  )
+
+  /** Repeated fields, packed for scalars, and `bytes`. */
+  val collections: List[GoldenVector[?]] = List(
+    vector("Repeated empty", Repeated(Nil, Vector.empty, Array.empty, Nil), ""),
+    vector(
+      "Repeated",
+      Repeated(List(1, 150, -1), Vector(1.0), Array(true, false), List("a", "")),
+      s"0a 0d 01 96 01 $minusOne32 12 08 00 00 00 00 00 00 f0 3f 1a 02 01 00 22 01 61 22 00"
+    ),
+    vector("List[Int] root", List(0, 1), "0a 02 00 01"),
+    vector("Blobs empty", Blobs(Chunk.empty, Array.empty), ""),
+    vector("Blobs", Blobs(Chunk[Byte](1, 2, 3), Array[Byte](-1)), "0a 03 01 02 03 12 01 ff"),
+    vector("Chunk[Byte] root", Chunk[Byte](0x61), "0a 01 61"),
+    vector("Chunk[Byte] root empty", Chunk.empty[Byte], "")
+  )
+
+  /** `map<>` fields, whose entries write zero keys and values, and declared entries, which do not. */
+  val maps: List[GoldenVector[?]] = List(
+    vector("StringMap", StringMap(Map("a" -> 1)), "0a 05 0a 01 61 10 01"),
+    vector("StringMap zero value", StringMap(Map("a" -> 0)), "0a 05 0a 01 61 10 00"),
+    vector("StringMap zero key and value", StringMap(Map("" -> 0)), "0a 04 0a 00 10 00"),
+    vector("StringMap empty", StringMap(Map.empty), ""),
+    vector("DoubleMap zero key and value", DoubleMap(Map(0.0 -> "")), "0a 00"),
+    vector("DoubleMap", DoubleMap(Map(1.5 -> "a")), "0a 0c 09 00 00 00 00 00 00 f8 3f 12 01 61"),
+    vector("DoubleMap -0.0 key", DoubleMap(Map(-0.0 -> "x")), "0a 0c 09 00 00 00 00 00 00 00 80 12 01 78"),
+    vector("PointMap zero", PointMap(Map(Point(0, 0) -> 0)), "0a 02 0a 00"),
+    vector("PointMap", PointMap(Map(Point(1, 0) -> 2)), "0a 06 0a 02 08 01 10 02"),
+    vector("Map[String, Int] root", Map("k" -> 1), "0a 05 0a 01 6b 10 01")
+  )
+
+  /** Enums, flattened, with the negative numbers of review NIT 2 written as 10-byte `int32` varints. */
+  val enums: List[GoldenVector[?]] = List(
+    vector("Color root Red", Color.Red, ""),
+    vector("Color root Green", Color.Green, "08 01"),
+    vector("Color root Blue", Color.Blue, "08 02"),
+    vector("Paint default", Paint(Color.Red, Nil), ""),
+    vector("Paint", Paint(Color.Blue, List(Color.Red, Color.Blue, Color.Green)), "08 02 12 03 00 02 01"),
+    vector("Tone root Red", Tone.Red: Tone, ""),
+    vector("Tone root Orange", Tone.Orange: Tone, "08 01"),
+    vector("Tone root Blue", Tone.Blue: Tone, "08 02"),
+    vector("Op root Minus", Op.Minus, ""),
+    vector("Op root +", Op.`+`, "08 ff ff ff ff ff ff ff ff ff 01"),
+    vector("Op root -", Op.`-`, "08 80 80 80 80 f8 ff ff ff ff 01"),
+    vector(
+      "Ops packed",
+      Ops(List(Op.Minus, Op.`+`, Op.`-`)),
+      "0a 15 00 ff ff ff ff ff ff ff ff ff 01 80 80 80 80 f8 ff ff ff ff 01"
+    )
+  )
+
+  /** The value wrappers of 4.8 and newtypes. */
+  val wrappers: List[GoldenVector[?]] = List(
+    vector("OptOpt None", OptOpt(None), ""),
+    vector("OptOpt Some(None)", OptOpt(Some(None)), "0a 00"),
+    vector("OptOpt Some(Some(0))", OptOpt(Some(Some(0))), "0a 02 08 00"),
+    vector("OptList Some(Nil)", OptList(Some(Nil)), "0a 00"),
+    vector("OptList Some", OptList(Some(List(1, 2))), "0a 04 0a 02 01 02"),
+    vector("ListOpt", ListOpt(List(Some(1), None, Some(0))), "0a 02 08 01 0a 00 0a 02 08 00"),
+    vector("ListList", ListList(List(List(1), Nil)), "0a 03 0a 01 01 0a 00"),
+    vector("ListOfMaps", ListOfMaps(List(Map("a" -> 1))), "0a 07 0a 05 0a 01 61 10 01"),
+    vector("MapList", MapList(Map("a" -> List(1))), "0a 08 0a 01 61 12 03 0a 01 01"),
+    vector("MapList empty value", MapList(Map("a" -> Nil)), "0a 05 0a 01 61 12 00"),
+    vector("EitherOpt Left(None)", EitherOpt(Left(None)), "0a 02 0a 00"),
+    vector("EitherOpt Left(Some(1))", EitherOpt(Left(Some(1))), "0a 04 0a 02 08 01"),
+    vector("EitherOpt Right", EitherOpt(Right("")), "0a 02 12 00"),
+    vector("Option[Option[Int]] root Some(None)", Some(None): Option[Option[Int]], "0a 00"),
+    vector("Option[Option[Int]] root Some(Some(3))", Some(Some(3)): Option[Option[Int]], "0a 02 08 03"),
+    vector("Person default", Person(Age(0), Nil, None), ""),
+    vector("Person", Person(Age(30), List(Age(1), Age(0)), Some(Age(0))), "08 1e 12 02 01 00 18 00"),
+    vector("Age root", Age(5), "08 05")
+  )
+
+  /** Recursive records and variants. */
+  val recursion: List[GoldenVector[?]] = List(
+    vector("Node leaf", Node(None), ""),
+    vector("Node depth 1", Node(Some(Node(None))), "0a 00"),
+    vector("Node depth 2", Node(Some(Node(Some(Node(None))))), "0a 02 0a 00"),
+    vector("Tree", Tree(1, List(Tree(2, Nil), Tree(0, Nil))), "08 01 12 02 08 02 12 00"),
+    vector("Expr", Expr.Add(Expr.Lit(1), Expr.Lit(2)): Expr, "12 0c 0a 04 0a 02 08 01 12 04 0a 02 08 02")
+  )
+
+  /** `oneof` members, written at zero (4.7). */
+  val oneofs: List[GoldenVector[?]] = List(
+    vector("Either Left(0)", Left(0): Either[Int, String], "08 00"),
+    vector("Either Right empty", Right(""): Either[Int, String], "12 00"),
+    vector("Either Left(5)", Left(5): Either[Int, String], "08 05"),
+    GoldenVector[Int | String]("union 0", 0, ProtobufTestUtils.codecOf(using unionSchema), "10 00", 0),
+    GoldenVector[Int | String]("union empty", "", ProtobufTestUtils.codecOf(using unionSchema), "0a 00", ""),
+    vector("Shape.A", Shape.A: Shape, "10 00"),
+    vector("Shape.B", Shape.B: Shape, "10 01"),
+    vector("Shape.Circle(0)", Shape.Circle(0.0): Shape, "0a 00")
+  )
+
+  /** `tag`, the length of `body` and `body`, for a body of fewer than 128 bytes. */
+  private[this] def lengthDelimited(tag: String, body: String): String =
+    f"$tag ${ProtobufTestUtils.fromHex(body).length}%02x $body".trim
+
+  private[this] val intEncodings: List[(String, ProtobufCodec[Int], String, List[String])] = List(
+    ("int32", ProtobufCodec.int32Codec, "08", List("00", "01", minusOne32, "80 80 80 80 f8 ff ff ff ff 01", "ff ff ff ff 07")),
+    ("sint32", ProtobufCodec.sint32Codec, "08", List("00", "02", "01", "ff ff ff ff 0f", "fe ff ff ff 0f")),
+    ("uint32", ProtobufCodec.uint32Codec, "08", List("00", "01", "ff ff ff ff 0f", "80 80 80 80 08", "ff ff ff ff 07")),
+    (
+      "fixed32",
+      ProtobufCodec.fixed32Codec,
+      "0d",
+      List("00 00 00 00", "01 00 00 00", "ff ff ff ff", "00 00 00 80", "ff ff ff 7f")
+    ),
+    (
+      "sfixed32",
+      ProtobufCodec.sfixed32Codec,
+      "0d",
+      List("00 00 00 00", "01 00 00 00", "ff ff ff ff", "00 00 00 80", "ff ff ff 7f")
+    )
+  )
+
+  private[this] val longEncodings: List[(String, ProtobufCodec[Long], String, List[String])] = List(
+    ("int64", ProtobufCodec.int64Codec, "08", List("00", "01", minusOne32, s"${"80 " * 9}01", s"${"ff " * 8}7f")),
+    ("sint64", ProtobufCodec.sint64Codec, "08", List("00", "02", "01", minusOne32, s"fe ${"ff " * 8}01")),
+    ("uint64", ProtobufCodec.uint64Codec, "08", List("00", "01", minusOne32, s"${"80 " * 9}01", s"${"ff " * 8}7f")),
+    (
+      "fixed64",
+      ProtobufCodec.fixed64Codec,
+      "09",
+      List("00 " * 8, s"01 ${"00 " * 7}", "ff " * 8, s"${"00 " * 7}80", s"${"ff " * 7}7f")
+    ),
+    (
+      "sfixed64",
+      ProtobufCodec.sfixed64Codec,
+      "09",
+      List("00 " * 8, s"01 ${"00 " * 7}", "ff " * 8, s"${"00 " * 7}80", s"${"ff " * 7}7f")
+    )
+  )
+
+  /** Each of the ten integer encodings as a packed repeated element, holding 0, 1, -1, min and max. */
+  val integerElements: List[GoldenVector[?]] =
+    intEncodings.map { case (name, codec, _, values) =>
+      GoldenVector(
+        s"$name packed element",
+        IntList(List(0, 1, -1, Int.MinValue, Int.MaxValue)),
+        IntList.schema.derive(ProtobufCodecDeriver.withInstance[Int](codec)),
+        lengthDelimited("0a", values.mkString(" ")),
+        IntList(List(0, 1, -1, Int.MinValue, Int.MaxValue))
+      )
+    } ++ longEncodings.map { case (name, codec, _, values) =>
+      GoldenVector(
+        s"$name packed element",
+        LongList(List(0L, 1L, -1L, Long.MinValue, Long.MaxValue)),
+        LongList.schema.derive(ProtobufCodecDeriver.withInstance[Long](codec)),
+        lengthDelimited("0a", values.mkString(" ")),
+        LongList(List(0L, 1L, -1L, Long.MinValue, Long.MaxValue))
+      )
+    }
+
+  /**
+   * Each of the ten integer encodings as the key of a `map<K, string>` entry
+   * with the value `"x"`, for the keys 0, 1, -1, min and max: the entry writes
+   * its key also when it is 0.
+   */
+  val integerKeys: List[GoldenVector[?]] =
+    intEncodings.flatMap { case (name, codec, keyTag, values) =>
+      val mapCodec = IntKeyMap.schema.derive(ProtobufCodecDeriver.withInstance[Int](codec))
+      List(0, 1, -1, Int.MinValue, Int.MaxValue).zip(values).map { case (key, keyHex) =>
+        GoldenVector(
+          s"$name map key $key",
+          IntKeyMap(Map(key -> "x")),
+          mapCodec,
+          lengthDelimited("0a", s"$keyTag $keyHex 12 01 78"),
+          IntKeyMap(Map(key -> "x"))
+        )
+      }
+    } ++ longEncodings.flatMap { case (name, codec, keyTag, values) =>
+      val mapCodec = LongKeyMap.schema.derive(ProtobufCodecDeriver.withInstance[Long](codec))
+      List(0L, 1L, -1L, Long.MinValue, Long.MaxValue).zip(values).map { case (key, keyHex) =>
+        GoldenVector(
+          s"$name map key $key",
+          LongKeyMap(Map(key -> "x")),
+          mapCodec,
+          lengthDelimited("0a", s"$keyTag $keyHex 12 01 78"),
+          LongKeyMap(Map(key -> "x"))
+        )
+      }
+    }
+
   /** Every entry. */
-  val all: List[GoldenVector[?]] = primitives ++ records ++ integerEncodings ++ integerRoots
+  val all: List[GoldenVector[?]] =
+    primitives ++ records ++ integerEncodings ++ integerRoots ++ options ++ collections ++ maps ++ enums ++
+      wrappers ++ recursion ++ oneofs ++ integerElements ++ integerKeys
 }

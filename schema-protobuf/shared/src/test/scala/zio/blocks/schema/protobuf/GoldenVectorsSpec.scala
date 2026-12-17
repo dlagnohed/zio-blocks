@@ -30,6 +30,15 @@ object GoldenVectorsSpec extends SchemaBaseSpec {
     suite("records")(GoldenVectors.records.map(check(_))*),
     suite("integer encodings")(GoldenVectors.integerEncodings.map(check(_))*),
     suite("integer roots")(GoldenVectors.integerRoots.map(check(_))*),
+    suite("options")(GoldenVectors.options.map(check(_))*),
+    suite("collections")(GoldenVectors.collections.map(check(_))*),
+    suite("maps")(GoldenVectors.maps.map(check(_))*),
+    suite("enums")(GoldenVectors.enums.map(check(_))*),
+    suite("wrappers")(GoldenVectors.wrappers.map(check(_))*),
+    suite("recursion")(GoldenVectors.recursion.map(check(_))*),
+    suite("oneofs")(GoldenVectors.oneofs.map(check(_))*),
+    suite("integer elements")(GoldenVectors.integerElements.map(check(_))*),
+    suite("integer keys")(GoldenVectors.integerKeys.map(check(_))*),
     test("names are unique") {
       val names = GoldenVectors.all.map(_.name)
       assertTrue(names.distinct == names)

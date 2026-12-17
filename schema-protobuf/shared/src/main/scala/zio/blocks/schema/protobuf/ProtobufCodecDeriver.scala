@@ -17,11 +17,13 @@
 package zio.blocks.schema.protobuf
 
 import zio.blocks.docs.Doc
+import zio.blocks.maybe.Maybe
 import zio.blocks.schema._
-import zio.blocks.schema.binding.{Binding, HasBinding, RegisterOffset}
+import zio.blocks.schema.binding.{Binding, Discriminator, HasBinding, RegisterOffset, Registers}
 import zio.blocks.schema.derive.{BindingInstance, Deriver, InstanceOverride}
 import zio.blocks.schema.protobuf.internal._
 import zio.blocks.typeid.TypeId
+import scala.collection.mutable.ArrayBuffer
 
 /**
  * Derives a [[ProtobufCodec]] from a schema. [[ProtobufFormat]] uses it, so
@@ -38,21 +40,48 @@ import zio.blocks.typeid.TypeId
  *     the number 5; a number that is not an integer, outside 1 to 536870911,
  *     in the reserved range 19000 to 19999 or used twice fails derivation with
  *     an `IllegalArgumentException`.
- *   - Variants, sequences, maps, wrappers and `DynamicValue` are not
- *     implemented yet: deriving a codec that contains one fails with an
- *     `UnsupportedOperationException`.
+ *   - An `Option` or a `Maybe`: an `optional` field, left out for `None` and
+ *     written for `Some`, also `Some(0)`.
+ *   - An `Either`: a message with `oneof value { A left = 1; B right = 2; }`.
+ *   - A variant whose cases are all objects, such as a Scala 3 enum without
+ *     parameters: a proto3 `enum`, with nested enumerations flattened and
+ *     values numbered from 0 in that order. `protobuf.field-id` on a case
+ *     gives it any `Int`, and one case needs the number 0.
+ *   - Any other variant, such as a sealed trait: a message with one
+ *     `oneof value` and one member per case, numbered from 1 like fields and
+ *     by `protobuf.field-id` on a case. A member is written whenever it is the
+ *     value's case, zero or not, and a case object is an empty message.
+ *   - A sequence: a `repeated` field, packed when its elements are written as
+ *     numbers, such as `Int`, `Double`, `Boolean`, `Char`, `DayOfWeek` and
+ *     enum values. A sequence of `Byte`, such as `Array[Byte]` or
+ *     `Chunk[Byte]`, is `bytes`.
+ *   - A map: `map<K, V>` when the key is written as an integer, a `bool` or a
+ *     `string`, such as an `Int`, a `Char`, a `DayOfWeek`, a `String` or a
+ *     `UUID`; otherwise, such as for a `Double` or a record key, a `repeated`
+ *     field of entry messages `{ K key = 1; V value = 2; }`.
+ *   - A wrapper, such as a schema made with `transform`: the wrapped value.
+ *   - A value that proto3 cannot hold where it is, such as an `Option` in a
+ *     `List`, a `List` in an `Option` or a `List` as a map value: a message
+ *     with one field, `value = 1`, that holds it.
+ *   - `DynamicValue` is not implemented yet: deriving a codec that contains one
+ *     fails with an `UnsupportedOperationException`.
  *
  * Fields are written in field-number order. A field whose value is the proto3
- * default, such as `0`, `false` or `""`, is left out, and decodes to that
- * default when it is absent. An absent message field decodes to the field's
- * Scala default value, or else to the message decoded from no bytes, such as
- * a record of absent fields or `Instant.EPOCH`. An absent field of a type with
- * no proto3 default, such as `UUID`, decodes to its Scala default or fails with
- * `Missing field number N`.
+ * default, such as `0`, `false`, `""`, an empty sequence or the enum value 0, is
+ * left out, and decodes to that default when it is absent. An absent message
+ * field decodes to the field's Scala default value, or else to the message
+ * decoded from no bytes, such as a record of absent fields or `Instant.EPOCH`.
+ * An absent field of a type with no proto3 default, such as `UUID` or a variant,
+ * decodes to its Scala default or fails with `Missing field number N`.
  *
- * A value that is not a record is written as a message with one field,
- * `value = 1`. Decoding errors carry the path to the failing value, such as
- * `.sensor` for a field.
+ * At the top level, a value that is not a record, a `oneof` variant or an
+ * `Either`, such as an `Int`, an enum value or a `List`, is written as a
+ * message with one field, `value = 1`. Decoding errors carry the path to the
+ * failing value: `.sensor` for a field, `.when[Card]` for a case
+ * (`.when[Some]`, `.when[Left]` and `.when[Right]` for `Option` and `Either`),
+ * `.at(1)` for an element of a sequence or for a map entry by its index,
+ * `.atKey(1)` for the value of a map entry whose key came first, and `.wrapped`
+ * for the inside of a wrapper.
  *
  * {{{
  * import zio.blocks.schema._
@@ -155,7 +184,18 @@ object ProtobufCodecDeriver extends Deriver[ProtobufCodec] {
     modifiers: Seq[Modifier.Reflect],
     defaultValue: Option[A],
     examples: Seq[A]
-  )(implicit F: HasBinding[F], D: HasInstance[F]): Lazy[ProtobufCodec[A]] = notImplemented("variant")
+  )(implicit F: HasBinding[F], D: HasInstance[F]): Lazy[ProtobufCodec[A]] =
+    if (binding.isInstanceOf[Binding[?, ?]]) Lazy {
+      val variantBinding = binding.asInstanceOf[Binding.Variant[A]]
+      val isPair         = cases.length == 2
+      val isMaybe        = isPair && typeId.isMaybe && cases(1).name == "Present"
+      if (isMaybe || (isPair && typeId.isOption && cases(1).name == "Some")) {
+        optionalCodec(cases, typeId, variantBinding, isMaybe)
+      } else if (isPair && typeId.isEither) eitherCodec(cases, typeId)
+      else if (cases.forall(isEnumerationCase(_))) enumCodec(cases, typeId, variantBinding)
+      else oneofCodec(cases, typeId, variantBinding)
+    }
+    else binding.asInstanceOf[BindingInstance[ProtobufCodec, ?, A]].instance
 
   override def deriveSequence[F[_, _], C[_], A](
     element: Reflect[F, A],
@@ -165,7 +205,24 @@ object ProtobufCodecDeriver extends Deriver[ProtobufCodec] {
     modifiers: Seq[Modifier.Reflect],
     defaultValue: Option[C[A]],
     examples: Seq[C[A]]
-  )(implicit F: HasBinding[F], D: HasInstance[F]): Lazy[ProtobufCodec[C[A]]] = notImplemented("sequence")
+  )(implicit F: HasBinding[F], D: HasInstance[F]): Lazy[ProtobufCodec[C[A]]] =
+    if (binding.isInstanceOf[Binding[?, ?]]) Lazy {
+      val seqBinding = binding.asInstanceOf[Binding.Seq[C, A]]
+      val codec      = D.instance(element.metadata).force
+      (if (codec eq ScalarCodecs.byte) {
+         new BytesCodec[C](typeId, seqBinding.constructor, seqBinding.deconstructor)
+       } else {
+         RepeatedCodec[C](
+           typeId,
+           ValueWrapperCodec.singular(codec),
+           Reflect.typeTag(element),
+           element.typeId.classTag,
+           seqBinding.constructor,
+           seqBinding.deconstructor
+         )
+       }).asInstanceOf[ProtobufCodec[C[A]]]
+    }
+    else binding.asInstanceOf[BindingInstance[ProtobufCodec, ?, C[A]]].instance
 
   override def deriveMap[F[_, _], M[_, _], K, V](
     key: Reflect[F, K],
@@ -176,7 +233,31 @@ object ProtobufCodecDeriver extends Deriver[ProtobufCodec] {
     modifiers: Seq[Modifier.Reflect],
     defaultValue: Option[M[K, V]],
     examples: Seq[M[K, V]]
-  )(implicit F: HasBinding[F], D: HasInstance[F]): Lazy[ProtobufCodec[M[K, V]]] = notImplemented("map")
+  )(implicit F: HasBinding[F], D: HasInstance[F]): Lazy[ProtobufCodec[M[K, V]]] =
+    if (binding.isInstanceOf[Binding[?, ?]]) Lazy {
+      val mapBinding = binding.asInstanceOf[Binding.Map[M, K, V]]
+      val keyCodec   = ValueWrapperCodec.singular(D.instance(key.metadata).force)
+      val valueCodec = ValueWrapperCodec.singular(D.instance(value.metadata).force)
+      val declared   = !ProtoModel.isMapKey(keyCodec.descriptor)
+      val table      = EntryCodec.tableOf(
+        keyCodec,
+        Reflect.typeTag(key),
+        Reflect.registerOffset(key),
+        valueCodec,
+        Reflect.typeTag(value),
+        Reflect.registerOffset(value),
+        !declared
+      )
+      new MapCodec[M](
+        typeId,
+        new EntryCodec[M](typeId, table, mapBinding.deconstructor),
+        declared,
+        mapBinding.constructor,
+        mapBinding.deconstructor,
+        k => key.toDynamicValue(k.asInstanceOf[K])
+      ).asInstanceOf[ProtobufCodec[M[K, V]]]
+    }
+    else binding.asInstanceOf[BindingInstance[ProtobufCodec, ?, M[K, V]]].instance
 
   override def deriveDynamic[F[_, _]](
     binding: Binding.Dynamic,
@@ -194,7 +275,12 @@ object ProtobufCodecDeriver extends Deriver[ProtobufCodec] {
     modifiers: Seq[Modifier.Reflect],
     defaultValue: Option[A],
     examples: Seq[A]
-  )(implicit F: HasBinding[F], D: HasInstance[F]): Lazy[ProtobufCodec[A]] = notImplemented("wrapper")
+  )(implicit F: HasBinding[F], D: HasInstance[F]): Lazy[ProtobufCodec[A]] =
+    if (binding.isInstanceOf[Binding[?, ?]]) Lazy {
+      val wrapperBinding = binding.asInstanceOf[Binding.Wrapper[A, B]]
+      NewtypeCodecs[A, B](typeId, D.instance(wrapped.metadata).force, wrapperBinding.wrap, wrapperBinding.unwrap)
+    }
+    else binding.asInstanceOf[BindingInstance[ProtobufCodec, ?, A]].instance
 
   override def instanceOverrides: IndexedSeq[InstanceOverride] = {
     recursiveRecordCache.remove()
@@ -208,6 +294,167 @@ object ProtobufCodecDeriver extends Deriver[ProtobufCodec] {
 
   private[this] def notImplemented[A](kind: String): Lazy[ProtobufCodec[A]] =
     Lazy(throw new UnsupportedOperationException(s"schema-protobuf: $kind codecs are not implemented yet"))
+
+  /** Whether a case of a variant is a record without fields or an enumeration. */
+  private[this] def isEnumerationCase[F[_, _]](term: Term[F, ?, ?]): Boolean = {
+    val caseReflect = term.value
+    caseReflect.asRecord.exists(_.fields.isEmpty) || caseReflect.isEnumeration
+  }
+
+  /**
+   * `Option` or `Maybe` (4.4): `None`/`Absent` from the first case's record
+   * constructor (the `Absent` record constructs `null`, which stands for
+   * `Maybe.absent`), and `Some`/`Present` through the second case's record
+   * binding.
+   */
+  private[this] def optionalCodec[F[_, _], A](
+    cases: IndexedSeq[Term[F, A, ?]],
+    typeId: TypeId[A],
+    binding: Binding.Variant[A],
+    isMaybe: Boolean
+  )(implicit F: HasBinding[F], D: HasInstance[F]): ProtobufCodec[A] = {
+    val noneConstructor = F.constructor(cases(0).value.asRecord.get.recordBinding)
+    val someRecord      = cases(1).value.asRecord.get
+    val someBinding     = F.record(someRecord.recordBinding)
+    val elementReflect  = someRecord.fields(0).value
+    val constructed     = noneConstructor.construct(Registers(noneConstructor.usedRegisters), 0L)
+    val none            = if (isMaybe && (constructed == null)) Maybe.absent[Any] else constructed
+    new OptionalCodec[A](
+      typeId,
+      ValueWrapperCodec.singular(D.instance(elementReflect.metadata).force),
+      Reflect.typeTag(elementReflect),
+      none.asInstanceOf[A],
+      binding.discriminator,
+      binding.matchers(1),
+      someBinding.constructor,
+      someBinding.deconstructor,
+      new DynamicOptic.Node.Case(cases(1).name)
+    )
+  }
+
+  /** `Either` (4.7): `oneof value { A' left = 1; B' right = 2; }`. */
+  private[this] def eitherCodec[F[_, _], A](cases: IndexedSeq[Term[F, A, ?]], typeId: TypeId[A])(implicit
+    D: HasInstance[F]
+  ): ProtobufCodec[A] = {
+    val leftReflect  = cases(0).value.asRecord.get.fields(0).value
+    val rightReflect = cases(1).value.asRecord.get.fields(0).value
+    val rightOffset  = Reflect.registerOffset(leftReflect)
+    val left         = new FieldSlot(
+      1,
+      "left",
+      new DynamicOptic.Node.Case(cases(0).name),
+      0,
+      RegisterOffset.Zero,
+      Reflect.typeTag(leftReflect),
+      true,
+      FieldSlot.NoDefault
+    )
+    val right = new FieldSlot(
+      2,
+      "right",
+      new DynamicOptic.Node.Case(cases(1).name),
+      1,
+      rightOffset,
+      Reflect.typeTag(rightReflect),
+      true,
+      FieldSlot.NoDefault
+    )
+    left.setCodec(ValueWrapperCodec.singular(D.instance(leftReflect.metadata).force))
+    right.setCodec(ValueWrapperCodec.singular(D.instance(rightReflect.metadata).force))
+    val messageDef =
+      new MessageDef(DefKey(typeId, DefRole.Type), MessageKind.Oneof, ProtoModel.typeBaseName(typeId))
+    messageDef.oneofMembers = IndexedSeq(memberDef(left), memberDef(right))
+    val table = new SlotTable(Array(left, right))
+    table.init(RegisterOffset.add(rightOffset, Reflect.registerOffset(rightReflect)))
+    new EitherCodec[A](typeId, table, messageDef)
+  }
+
+  /**
+   * Any other variant (4.7): a message with one `oneof value`, a member per
+   * case, each with a register of its own by its type tag.
+   */
+  private[this] def oneofCodec[F[_, _], A](
+    cases: IndexedSeq[Term[F, A, ?]],
+    typeId: TypeId[A],
+    binding: Binding.Variant[A]
+  )(implicit D: HasInstance[F]): ProtobufCodec[A] = {
+    val numbers = FieldNumbers.oneofCaseNumbers(typeId, cases)
+    val len     = cases.length
+    val slots   = new Array[FieldSlot](len)
+    var offset  = RegisterOffset.Zero
+    var idx     = 0
+    while (idx < len) {
+      val term        = cases(idx)
+      val caseReflect = term.value
+      slots(idx) = new FieldSlot(
+        numbers(idx),
+        term.name,
+        new DynamicOptic.Node.Case(term.name),
+        idx,
+        offset,
+        Reflect.typeTag(caseReflect),
+        true,
+        FieldSlot.NoDefault
+      )
+      offset = RegisterOffset.add(Reflect.registerOffset(caseReflect), offset)
+      idx += 1
+    }
+    idx = 0
+    while (idx < len) {
+      slots(idx).setCodec(ValueWrapperCodec.singular(D.instance(cases(idx).value.metadata).force))
+      idx += 1
+    }
+    val messageDef =
+      new MessageDef(DefKey(typeId, DefRole.Type), MessageKind.Oneof, ProtoModel.typeBaseName(typeId))
+    messageDef.oneofMembers = slots.toIndexedSeq.map(memberDef)
+    val table = new SlotTable(slots)
+    table.init(offset)
+    new OneofCodec[A](typeId, table, messageDef, binding.discriminator)
+  }
+
+  /**
+   * An enumeration (4.7): its cases flattened depth-first into leaves, whose
+   * values are built once, here, from their record constructors.
+   */
+  private[this] def enumCodec[F[_, _], A](
+    cases: IndexedSeq[Term[F, A, ?]],
+    typeId: TypeId[A],
+    binding: Binding.Variant[A]
+  )(implicit F: HasBinding[F]): ProtobufCodec[A] = {
+    val leaves = new ArrayBuffer[Term[F, ?, ?]]
+    val values = new ArrayBuffer[AnyRef]
+
+    def flatten(terms: IndexedSeq[Term[F, ?, ?]], discriminator: Discriminator[?]): EnumTree = {
+      val len    = terms.length
+      val leaf   = new Array[Int](len)
+      val nested = new Array[EnumTree](len)
+      var idx    = 0
+      while (idx < len) {
+        val term = terms(idx)
+        term.value.asVariant match {
+          case Some(variant) => nested(idx) = flatten(variant.cases, F.discriminator(variant.variantBinding))
+          case _             =>
+            val constructor = F.constructor(term.value.asRecord.get.recordBinding)
+            leaf(idx) = leaves.length
+            leaves += term
+            values += constructor.construct(Registers(constructor.usedRegisters), 0L).asInstanceOf[AnyRef]
+        }
+        idx += 1
+      }
+      new EnumTree(discriminator.asInstanceOf[Discriminator[Any]], leaf, nested)
+    }
+
+    val tree       = flatten(cases, binding.discriminator)
+    val leafTerms  = leaves.toIndexedSeq
+    val numbers    = FieldNumbers.enumLeafNumbers(typeId, cases, leafTerms)
+    val definition = new EnumDef(DefKey(typeId, DefRole.Type), ProtoModel.typeBaseName(typeId))
+    definition.values = leafTerms.indices.map(idx => EnumValueDef(leafTerms(idx).name, numbers(idx)))
+    new EnumCodec[A](typeId, tree, values.toArray, numbers, definition)
+  }
+
+  /** The descriptor of the `oneof` member of `slot`. */
+  private[this] def memberDef(slot: FieldSlot): FieldDef =
+    FieldDef(ProtoModel.memberName(slot.name, slot.number), slot.number, slot.codec.fieldLabel, slot.codec.descriptor)
 
   private[this] def primitiveCodec(primitiveType: PrimitiveType[?]): ProtobufCodec[?] = primitiveType match {
     case _: PrimitiveType.Unit.type      => WellKnownCodecs.empty

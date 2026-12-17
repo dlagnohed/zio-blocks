@@ -66,6 +66,9 @@ private[protobuf] final class ProtobufReader {
   /** The number of bytes left in the current range, field or packed run. */
   def remaining: Int = limit - pos
 
+  /** The length of the deferred-range stack's array, for tests of its growth and its shrink in `reset`. */
+  def rangeCapacity: Int = ranges.length
+
   /**
    * Reads the next tag of the current frame, moving to the next segment at the
    * end of a range, or returns 0 at the end of the frame.

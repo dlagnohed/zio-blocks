@@ -48,14 +48,39 @@ object ProtobufTestUtils {
   /** `hex` with single spaces between the pairs. */
   def normalize(hex: String): String = toHex(fromHex(hex))
 
-  /** Whether `a` and `b` are equal, comparing `Float` and `Double` values by their raw bits. */
+  /**
+   * Whether `a` and `b` are equal, comparing `Float` and `Double` values by
+   * their raw bits, arrays (and `IArray`s) by their elements, and sequences of
+   * the same kind element by element without recursion, so that long lists
+   * compare; maps and sets use their own equality.
+   */
   def equivalent(a: Any, b: Any): Boolean = (a, b) match {
-    case (x: Float, y: Float)                           => floatBits(x) == floatBits(y)
-    case (x: Double, y: Double)                         => doubleBits(x) == doubleBits(y)
+    case (x: Float, y: Float)                               => floatBits(x) == floatBits(y)
+    case (x: Double, y: Double)                             => doubleBits(x) == doubleBits(y)
+    case (x: Array[?], y: Array[?])                         =>
+      x.getClass == y.getClass && sameElements(x.iterator, y.iterator)
+    case (x: collection.Map[?, ?], y: collection.Map[?, ?]) => x == y
+    case (x: collection.Set[?], y: collection.Set[?])       => x == y
+    case (x: collection.Seq[?], y: collection.Seq[?])       =>
+      seqKind(x) == seqKind(y) && x.length == y.length && sameElements(x.iterator, y.iterator)
     case (x: Product, y: Product) if x.productArity > 0 =>
       x.getClass == y.getClass && x.productArity == y.productArity &&
       x.productIterator.zip(y.productIterator).forall { case (u, v) => equivalent(u, v) }
     case _ => a == b
+  }
+
+  private[this] def sameElements(xs: Iterator[?], ys: Iterator[?]): Boolean = {
+    while (xs.hasNext && ys.hasNext) if (!equivalent(xs.next(), ys.next())) return false
+    !xs.hasNext && !ys.hasNext
+  }
+
+  private[this] def seqKind(xs: collection.Seq[?]): String = xs match {
+    case _: List[?]                               => "List"
+    case _: Vector[?]                             => "Vector"
+    case _: zio.blocks.chunk.Chunk[?]             => "Chunk"
+    case _: collection.immutable.ArraySeq[?]      => "ArraySeq"
+    case _: collection.mutable.ArraySeq[?]        => "mutable.ArraySeq"
+    case other                                    => other.getClass.getName
   }
 
   def floatBits(x: Float): Int = java.lang.Float.floatToRawIntBits(x)

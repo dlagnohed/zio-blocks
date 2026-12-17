@@ -16,6 +16,9 @@
 
 package zio.blocks.schema.protobuf
 
+import zio.durationInt
+import zio.blocks.chunk.Chunk
+import zio.blocks.maybe.Maybe
 import zio.blocks.schema._
 import zio.blocks.schema.protobuf.ProtobufTestUtils._
 import zio.blocks.schema.protobuf.internal._
@@ -276,6 +279,164 @@ object ProtobufRecordSpec extends SchemaBaseSpec {
   case class lower(x: Int)
   object lower {
     implicit val schema: Schema[lower] = Schema.derived
+  }
+
+  case class Absents(
+    o: Option[Int],
+    m: Maybe[String],
+    xs: List[Int],
+    b: Chunk[Byte],
+    map: Map[String, Int],
+    p: Option[Point],
+    color: Color
+  )
+  object Absents {
+    implicit val schema: Schema[Absents] = Schema.derived
+  }
+
+  case class NonSingularDefaults(
+    o: Option[Int] = Some(3),
+    xs: List[Int] = List(1),
+    b: Chunk[Byte] = Chunk(1),
+    map: Map[String, Int] = Map("a" -> 1),
+    color: Color = Color.Blue
+  )
+  object NonSingularDefaults {
+    implicit val schema: Schema[NonSingularDefaults] = Schema.derived
+  }
+
+  enum Color derives Schema {
+    case Red, Blue
+  }
+
+  case class Scores(m: Map[String, List[Int]])
+  object Scores {
+    implicit val schema: Schema[Scores] = Schema.derived
+  }
+
+  case class Keyed(m: Map[Option[Int], String])
+  object Keyed {
+    implicit val schema: Schema[Keyed] = Schema.derived
+  }
+
+  sealed trait Payment
+  object Payment {
+    case class Card(number: String) extends Payment
+    case object Cash                extends Payment
+
+    implicit val schema: Schema[Payment] = Schema.derived
+  }
+
+  case class Pay(id: Int, method: Payment, result: Either[Int, String])
+  object Pay {
+    implicit val schema: Schema[Pay] = Schema.derived
+  }
+
+  case class PayWithDefaults(id: Int, method: Payment = Payment.Cash, result: Either[Int, String] = Left(1))
+  object PayWithDefaults {
+    implicit val schema: Schema[PayWithDefaults] = Schema.derived
+  }
+
+  /** `n` and `m` are `Int`s written as `optional int32`: -1 for `None`. */
+  case class Counted(n: Int, m: Int)
+  object Counted {
+    implicit val schema: Schema[Counted] = {
+      implicit val counted: Schema[Int] =
+        Schema.optionInt.transform[Int](_.getOrElse(-1), n => if (n < 0) None else Some(n))(using TypeId.int)
+      Schema.derived
+    }
+  }
+
+  case class Batch(items: List[A])
+  object Batch {
+    implicit val schema: Schema[Batch] = Schema.derived
+  }
+
+  case class Label(point: Point)
+  object Label {
+    implicit val typeId: TypeId[Label] = TypeId.of[Label]
+    implicit val schema: Schema[Label] = Schema[Point].transform[Label](Label(_), _.point)
+  }
+
+  case class Origin(point: Point)
+  object Origin {
+    def make(point: Point): Origin =
+      if (point.x >= 0) new Origin(point)
+      else throw new IllegalArgumentException(s"negative x: ${point.x}")
+
+    implicit val typeId: TypeId[Origin] = TypeId.of[Origin]
+    implicit val schema: Schema[Origin] = Schema[Point].transform[Origin](make, _.point)
+  }
+
+  case class Tag(payment: Payment)
+  object Tag {
+    implicit val typeId: TypeId[Tag] = TypeId.of[Tag]
+    implicit val schema: Schema[Tag] = Schema[Payment].transform[Tag](Tag(_), _.payment)
+  }
+
+  case class Stamp(at: Instant)
+  object Stamp {
+    implicit val typeId: TypeId[Stamp] = TypeId.of[Stamp]
+    implicit val schema: Schema[Stamp] = Schema[Instant].transform[Stamp](Stamp(_), _.at)
+  }
+
+  case class MaybePoint(point: Option[Point])
+  object MaybePoint {
+    implicit val typeId: TypeId[MaybePoint] = TypeId.of[MaybePoint]
+    implicit val schema: Schema[MaybePoint] = Schema[Option[Point]].transform[MaybePoint](MaybePoint(_), _.point)
+  }
+
+  case class Ints(values: List[Int])
+  object Ints {
+    implicit val typeId: TypeId[Ints] = TypeId.of[Ints]
+    implicit val schema: Schema[Ints] = Schema[List[Int]].transform[Ints](Ints(_), _.values)
+  }
+
+  case class Counts(counts: Map[String, Int])
+  object Counts {
+    implicit val typeId: TypeId[Counts] = TypeId.of[Counts]
+    implicit val schema: Schema[Counts] = Schema[Map[String, Int]].transform[Counts](Counts(_), _.counts)
+  }
+
+  case class Hue(color: Color)
+  object Hue {
+    implicit val typeId: TypeId[Hue] = TypeId.of[Hue]
+    implicit val schema: Schema[Hue] = Schema[Color].transform[Hue](Hue(_), _.color)
+  }
+
+  /** A list of `Int`s, each written as an `OptionIntValue`: -1 for `None`. */
+  case class CountedList(xs: List[Int])
+  object CountedList {
+    implicit val schema: Schema[CountedList] = {
+      implicit val counted: Schema[Int] =
+        Schema.optionInt.transform[Int](_.getOrElse(-1), n => if (n < 0) None else Some(n))(using TypeId.int)
+      Schema.derived
+    }
+  }
+
+  case class NonEmpty(values: List[Int])
+  object NonEmpty {
+    def make(values: List[Int]): NonEmpty =
+      if (values.nonEmpty) new NonEmpty(values)
+      else throw new IllegalArgumentException("no values")
+
+    implicit val typeId: TypeId[NonEmpty] = TypeId.of[NonEmpty]
+    implicit val schema: Schema[NonEmpty] = Schema[List[Int]].transform[NonEmpty](make, _.values)
+  }
+
+  case class Newtypes(
+    label: Label,
+    origin: Origin,
+    tag: Tag,
+    stamp: Stamp,
+    maybe: MaybePoint,
+    ints: Ints,
+    counts: Counts,
+    hue: Hue,
+    hues: List[Hue]
+  )
+  object Newtypes {
+    implicit val schema: Schema[Newtypes] = Schema.derived
   }
 
   case class AllPrimitives(
@@ -615,6 +776,144 @@ object ProtobufRecordSpec extends SchemaBaseSpec {
           value.a.a ne value.a.b,
           value.a.a ne value.b.a,
           value.a.a.a ne value.a.a.b
+        )
+      },
+      test("a Batch of 10,000 two-byte elements decodes to 850,000 records") {
+        val bytes = new Array[Byte](20000)
+        var idx   = 0
+        while (idx < 10000) {
+          bytes(idx * 2) = 0x0a
+          idx += 1
+        }
+        decodesTo(codecOf[Batch].decode(bytes), Batch(List.fill(10000)(a0)))
+      } @@ TestAspect.timeout(10.seconds),
+      test("an absent optional, repeated, bytes or map field is None or empty, whatever its Scala default") {
+        decodes("", Absents(None, Maybe.absent, Nil, Chunk.empty, Map.empty, None, Color.Red)) &&
+        decodes("", NonSingularDefaults(None, Nil, Chunk.empty, Map.empty, Color.Red)) &&
+        roundTrip(NonSingularDefaults(), "08 03 12 01 01 1a 01 01 22 05 0a 01 61 10 01 28 01")
+      },
+      test("a map entry without its value or key decodes the missing message from zero bytes") {
+        decodes("0a 03 0a 01 61", Scores(Map("a" -> Nil))) &&
+        decodes("0a 03 12 01 78", Keyed(Map(None -> "x"))) &&
+        roundTrip(Keyed(Map(Some(1) -> "y", None -> "")), "0a 07 0a 02 08 01 12 01 79 0a 02 0a 00")
+      },
+      test("an absent variant or Either field fails with Missing field number N, unless it has a Scala default") {
+        decodeError[Pay]("08 01 1a 02 08 00", "Missing field number 2", ".") &&
+        decodeError[Pay]("12 02 12 00", "Missing field number 3", ".") &&
+        decodes("12 02 12 00 1a 02 12 00", Pay(0, Payment.Cash, Right(""))) &&
+        decodes("08 01", PayWithDefaults(1, Payment.Cash, Left(1)))
+      },
+      test("a newtype over an optional with an Int Scala type keeps the value in an Int register") {
+        val codec = recordCodec(codecOf[Counted])
+        roundTrip(Counted(5, -1), "08 05") &&
+        roundTrip(Counted(0, 0), "08 00 10 00") &&
+        roundTrip(Counted(-1, -1), "") &&
+        decodes("08 05 10 07 10 08", Counted(5, 8)) &&
+        decodeError[Counted]("08 80", "Unexpected end of input", ".n.wrapped.when[Some]") &&
+        assertTrue(
+          codec.table.slots.map(_.typeTag).toList == List(1, 1),
+          codec.table.slots.forall(_.accIndex >= 0),
+          codec.messageDef.fields == IndexedSeq(
+            FieldDef("n", 1, FieldLabel.Optional, ProtoType.Scalar("int32")),
+            FieldDef("m", 2, FieldLabel.Optional, ProtoType.Scalar("int32"))
+          )
+        )
+      }
+    ),
+    suite("newtypes")(
+      test("a newtype of every kind has the layout of the codec it wraps") {
+        val value = Newtypes(
+          Label(Point(1, 0)),
+          Origin(Point(0, 0)),
+          Tag(Payment.Cash),
+          Stamp(Instant.EPOCH),
+          MaybePoint(Some(Point(0, 2))),
+          Ints(List(1)),
+          Counts(Map("a" -> 1)),
+          Hue(Color.Blue),
+          List(Hue(Color.Red), Hue(Color.Blue))
+        )
+        val fields = recordCodec(codecOf[Newtypes]).messageDef.fields
+        roundTrip(value, "0a 02 08 01 12 00 1a 02 12 00 22 00 2a 02 10 02 32 01 01 3a 05 0a 01 61 10 01 40 01 4a 02 00 01") &&
+        assertTrue(
+          fields.map(_.label) == IndexedSeq(
+            FieldLabel.Singular,
+            FieldLabel.Singular,
+            FieldLabel.Singular,
+            FieldLabel.Singular,
+            FieldLabel.Optional,
+            FieldLabel.Repeated,
+            FieldLabel.Map(ProtoType.Scalar("string")),
+            FieldLabel.Singular,
+            FieldLabel.Repeated
+          ),
+          fields(3).tpe == ProtoType.Timestamp,
+          fields(5).tpe == ProtoType.Scalar("int32"),
+          codecOf[Ints].kind == CodecKind.Repeated,
+          codecOf[Counts].kind == CodecKind.Map,
+          codecOf[MaybePoint].kind == CodecKind.Optional,
+          codecOf[Hue].kind == CodecKind.Enum,
+          codecOf[Label].kind == CodecKind.Message
+        )
+      },
+      test("an absent newtype follows the type it wraps") {
+        decodes(
+          "1a 02 12 00",
+          Newtypes(
+            Label(Point(0, 0)),
+            Origin(Point(0, 0)),
+            Tag(Payment.Cash),
+            Stamp(Instant.EPOCH),
+            MaybePoint(None),
+            Ints(Nil),
+            Counts(Map.empty),
+            Hue(Color.Red),
+            Nil
+          )
+        ) && decodeError[Newtypes]("", "Missing field number 3", ".")
+      },
+      test("a newtype over a record, a variant or Either is the root message, any other goes in a root wrapper") {
+        roundTrip(Label(Point(1, 2)), "08 01 10 02") &&
+        roundTrip(Tag(Payment.Cash), "12 00") &&
+        roundTrip(Stamp(Instant.EPOCH), "0a 00") &&
+        roundTrip(Ints(List(1, 2)), "0a 02 01 02") &&
+        roundTrip(Hue(Color.Blue), "08 01") &&
+        assertTrue(
+          codecOf[Label].isRootMessage,
+          codecOf[Tag].isRootMessage,
+          !codecOf[Stamp].isRootMessage,
+          codecOf[Label].rootMessage.messageDef.baseName == "Point",
+          codecOf[Stamp].rootMessage.messageDef.baseName == "StampValue",
+          codecOf[Ints].rootMessage.messageDef.baseName == "IntsValue"
+        )
+      },
+      test("an error inside a newtype, or of its wrap, has .wrapped in its path") {
+        decodeError[Newtypes]("0a 01 08 1a 02 12 00", "Unexpected end of input", ".label.wrapped.x") &&
+        passedThroughError[Newtypes]("12 0b 08 ff ff ff ff ff ff ff ff ff 01 1a 02 12 00", ".origin.wrapped")(
+          Origin.make(Point(-1, 0))
+        ) &&
+        decodeError[Newtypes]("1a 02 12 00 2a 01 08", "Unexpected end of input", ".maybe.wrapped.when[Some].x") &&
+        decodeError[Newtypes]("1a 02 12 00 32 01 80", "Unexpected end of input", ".ints.wrapped.at(0)") &&
+        decodeError[Newtypes](
+          "1a 02 12 00 40 07",
+          "Unknown value 7 of enum zio.blocks.schema.protobuf.ProtobufRecordSpec.Color",
+          ".hue.wrapped"
+        ) &&
+        decodeError[Tag]("", "No case of zio.blocks.schema.protobuf.ProtobufRecordSpec.Payment is set", ".wrapped")
+      },
+      test("a newtype over a repeated field whose wrap rejects the decoded value fails at .wrapped") {
+        passedThroughError[NonEmpty]("", ".wrapped")(NonEmpty.make(Nil)) &&
+        passedThroughError[NonEmpty]("0a 00", ".wrapped")(NonEmpty.make(Nil)) &&
+        roundTrip(NonEmpty.make(List(3)), "0a 01 03")
+      },
+      test("a newtype over an optional with an Int Scala type is wrapped as a repeated element") {
+        roundTrip(CountedList(List(5, -1)), "0a 02 08 05 0a 00") &&
+        assertTrue(
+          recordCodec(codecOf[CountedList]).messageDef.fields.head.tpe match {
+            case ProtoType.MessageRef(wrapper) =>
+              wrapper.fields == IndexedSeq(FieldDef("value", 1, FieldLabel.Optional, ProtoType.Scalar("int32")))
+            case _ => false
+          }
         )
       }
     ),

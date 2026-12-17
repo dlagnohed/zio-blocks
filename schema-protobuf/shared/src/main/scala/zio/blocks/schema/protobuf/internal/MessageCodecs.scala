@@ -17,7 +17,7 @@
 package zio.blocks.schema.protobuf.internal
 
 import zio.blocks.schema.DynamicOptic
-import zio.blocks.schema.binding.{Binding, RegisterOffset, Registers}
+import zio.blocks.schema.binding.{Binding, Discriminator, MapDeconstructor, RegisterOffset, Registers}
 import zio.blocks.schema.protobuf.ProtobufCodec
 import zio.blocks.typeid.TypeId
 import java.time.{Duration, Instant}
@@ -77,6 +77,40 @@ private[protobuf] abstract class MessageCodec[A] extends SingularCodec[A] {
 }
 
 /**
+ * Moves a value in and out of `Registers` by its type tag (`Reflect.typeTag`):
+ * 0 for a reference, 1 to 8 for `Int`, `Long`, `Float`, `Double`, `Boolean`,
+ * `Byte`, `Char` and `Short`, and 9 for `Unit`, which takes no register.
+ */
+private[protobuf] object RegisterAccess {
+  def store(regs: Registers, offset: RegisterOffset.RegisterOffset, typeTag: Int, value: Any): Unit =
+    (typeTag: @switch) match {
+      case 0 => regs.setObject(offset, value.asInstanceOf[AnyRef])
+      case 1 => regs.setInt(offset, value.asInstanceOf[Int])
+      case 2 => regs.setLong(offset, value.asInstanceOf[Long])
+      case 3 => regs.setFloat(offset, value.asInstanceOf[Float])
+      case 4 => regs.setDouble(offset, value.asInstanceOf[Double])
+      case 5 => regs.setBoolean(offset, value.asInstanceOf[Boolean])
+      case 6 => regs.setByte(offset, value.asInstanceOf[Byte])
+      case 7 => regs.setChar(offset, value.asInstanceOf[Char])
+      case 8 => regs.setShort(offset, value.asInstanceOf[Short])
+      case _ => ()
+    }
+
+  def load(regs: Registers, offset: RegisterOffset.RegisterOffset, typeTag: Int): Any = (typeTag: @switch) match {
+    case 0 => regs.getObject(offset)
+    case 1 => regs.getInt(offset)
+    case 2 => regs.getLong(offset)
+    case 3 => regs.getFloat(offset)
+    case 4 => regs.getDouble(offset)
+    case 5 => regs.getBoolean(offset)
+    case 6 => regs.getByte(offset)
+    case 7 => regs.getChar(offset)
+    case 8 => regs.getShort(offset)
+    case _ => ()
+  }
+}
+
+/**
  * One entry of a message's slot table, in declaration order. The deriver
  * creates it with the field's number, Scala name, error span (`null` when the
  * slot adds no path segment), `oneof` case (-1 for none), register and type
@@ -113,10 +147,16 @@ private[protobuf] final class FieldSlot(
   /** The codec as a non-singular codec, or `null` for a singular one. */
   var field: FieldCodec[Any] = null
 
-  /** The message codec that a message slot's ranges are decoded with, or `null`. */
+  /** The innermost message codec of a message slot, or `null`. */
   var target: MessageCodec[Any] = null
 
   var absentRule: Int = Absent.Missing
+
+  /**
+   * On the value slot of a map entry, the entry's key slot: an error of the
+   * value then reports the key, when the key came first (`EntryValueError`).
+   */
+  var keySlot: FieldSlot = null
 
   private[this] var alwaysWrite: Boolean                     = false
   private[this] var zeroIsBlank: Boolean                     = false
@@ -186,9 +226,9 @@ private[protobuf] final class FieldSlot(
       if (hasDefault) store(regs, default)
       else {
         in.enterEmpty()
-        val value = target.readBody(in)
+        val value = _codec.readMerged(in)
         in.exitMessage()
-        store(regs, _codec.fromMerged(value))
+        store(regs, value)
       }
     case Absent.Missing =>
       if (hasDefault) store(regs, default)
@@ -197,18 +237,10 @@ private[protobuf] final class FieldSlot(
   }
 
   /** Stores `value` in the slot's register, by type tag. */
-  def store(regs: Registers, value: Any): Unit = (typeTag: @switch) match {
-    case 0 => regs.setObject(regOffset, value.asInstanceOf[AnyRef])
-    case 1 => regs.setInt(regOffset, value.asInstanceOf[Int])
-    case 2 => regs.setLong(regOffset, value.asInstanceOf[Long])
-    case 3 => regs.setFloat(regOffset, value.asInstanceOf[Float])
-    case 4 => regs.setDouble(regOffset, value.asInstanceOf[Double])
-    case 5 => regs.setBoolean(regOffset, value.asInstanceOf[Boolean])
-    case 6 => regs.setByte(regOffset, value.asInstanceOf[Byte])
-    case 7 => regs.setChar(regOffset, value.asInstanceOf[Char])
-    case 8 => regs.setShort(regOffset, value.asInstanceOf[Short])
-    case _ => ()
-  }
+  def store(regs: Registers, value: Any): Unit = RegisterAccess.store(regs, regOffset, typeTag, value)
+
+  /** The value in the slot's register, by type tag, with a primitive boxed. */
+  def load(regs: Registers): Any = RegisterAccess.load(regs, regOffset, typeTag)
 
   /** Writes the slot's value from its register, with implicit presence where it applies. */
   def write(regs: Registers, out: ProtobufWriter): Unit = {
@@ -289,6 +321,18 @@ private[protobuf] final class FieldSlot(
   def fail(error: Throwable): Nothing =
     if (span eq null) throw error
     else ProtobufCodec.rethrow(span, error)
+
+  /**
+   * Rethrows `error`, which this slot raised while the message loop had the
+   * registers `regs` and the bits `seen` of the slots (below index 64) that
+   * occurred. The value slot of a map entry whose key occurred throws an
+   * `EntryValueError` with the key instead.
+   */
+  def fail(error: Throwable, regs: Registers, seen: Long): Nothing = {
+    val key = keySlot
+    if ((key ne null) && (seen & (1L << key.index)) != 0L) throw new EntryValueError(key.load(regs), error)
+    else fail(error)
+  }
 }
 
 private[protobuf] object FieldSlot {
@@ -298,6 +342,13 @@ private[protobuf] object FieldSlot {
 }
 
 /**
+ * The error of a map entry's value whose key is known, which the map codec
+ * reports at `.atKey(key)` instead of the entry's index. It has no stack trace.
+ */
+private[protobuf] final class EntryValueError(val key: Any, val cause: Throwable)
+    extends Throwable(null, null, false, false)
+
+/**
  * The slot table of a message: the slots in declaration order and what `init`
  * derives from their codecs once they are set: the register size, the message,
  * accumulator and `oneof` slots, the write order (by field number) and the
@@ -305,15 +356,15 @@ private[protobuf] object FieldSlot {
  * slot count plus 16, else an open-addressing hash map.
  */
 private[protobuf] final class SlotTable(val slots: Array[FieldSlot]) {
-  var regSize: RegisterOffset.RegisterOffset = 0L
-  var mergeCount: Int                        = 0
-  var mergeSlots: Array[FieldSlot]           = null
-  var accSlots: Array[FieldSlot]             = null
-  var absentSlots: Array[FieldSlot]          = null
-  var caseSlots: Array[FieldSlot]            = null
-  var writeOrder: Array[FieldSlot]           = null
-  private[this] var direct: Array[FieldSlot] = null
-  private[this] var hashKeys: Array[Int]     = null
+  var regSize: RegisterOffset.RegisterOffset    = 0L
+  var mergeCount: Int                           = 0
+  var mergeSlots: Array[FieldSlot]              = null
+  var accSlots: Array[FieldSlot]                = null
+  var absentSlots: Array[FieldSlot]             = null
+  var caseSlots: Array[FieldSlot]               = null
+  var writeOrder: Array[FieldSlot]              = null
+  private[this] var direct: Array[FieldSlot]    = null
+  private[this] var hashKeys: Array[Int]        = null
   private[this] var hashSlots: Array[FieldSlot] = null
   private[this] var hashMask: Int               = 0
 
@@ -436,7 +487,7 @@ private[protobuf] abstract class SlotMessageCodec[A](val table: SlotTable) exten
           else if (slot.accIndex < 0) slot.readInto(regs, in)
           else slot.accumulate(regs, tag & 7, in)
         } catch {
-          case error if NonFatal(error) => slot.fail(error)
+          case error if NonFatal(error) => slot.fail(error, regs, seen)
         }
         val index = slot.index
         if (seenMore eq null) seen |= 1L << index
@@ -450,12 +501,12 @@ private[protobuf] abstract class SlotMessageCodec[A](val table: SlotTable) exten
       val slot = mergeSlots(idx)
       try {
         if (in.enterRanges(heads + slot.mergeIndex)) {
-          val value = slot.target.readBody(in)
+          val value = slot.codec.readMerged(in)
           in.exitMessage()
-          slot.store(regs, slot.codec.fromMerged(value))
+          slot.store(regs, value)
         }
       } catch {
-        case error if NonFatal(error) => slot.fail(error)
+        case error if NonFatal(error) => slot.fail(error, regs, seen)
       }
       idx += 1
     }
@@ -463,8 +514,8 @@ private[protobuf] abstract class SlotMessageCodec[A](val table: SlotTable) exten
     val absentSlots = table.absentSlots
     idx = 0
     while (idx < absentSlots.length) {
-      val slot  = absentSlots(idx)
-      val index = slot.index
+      val slot    = absentSlots(idx)
+      val index   = slot.index
       val wasSeen =
         if (seenMore eq null) (seen & (1L << index)) != 0L
         else (seenMore(index >>> 6) & (1L << index)) != 0L
@@ -473,7 +524,7 @@ private[protobuf] abstract class SlotMessageCodec[A](val table: SlotTable) exten
         else {
           try slot.storeAbsent(regs, in)
           catch {
-            case error if NonFatal(error) => slot.fail(error)
+            case error if NonFatal(error) => slot.fail(error, regs, seen)
           }
         }
       }
@@ -485,7 +536,7 @@ private[protobuf] abstract class SlotMessageCodec[A](val table: SlotTable) exten
       val slot = accSlots(idx)
       try slot.finishAccumulator(regs)
       catch {
-        case error if NonFatal(error) => slot.fail(error)
+        case error if NonFatal(error) => slot.fail(error, regs, seen)
       }
       idx += 1
     }
@@ -526,12 +577,14 @@ private[protobuf] final class RecordCodec[A](
 }
 
 /**
- * The root wrapper `<Name>Value { value = 1; }` of a codec whose type is not a
- * message of the generated file (4.1). Its `value` field has the presence of a
- * record field and adds no path segment.
+ * A message `<Name>Value { value = 1; }` with one field that holds `inner` and
+ * adds no path segment: the root wrapper of a root that is not a message of the
+ * generated file (4.1), or the value wrapper of a non-singular codec in a
+ * singular position (4.8). Its `value` field has the presence of a record field,
+ * and zero bytes decode to the absent value of `inner`.
  */
-private[protobuf] final class RootWrapperCodec[A](inner: ProtobufCodec[A])
-    extends SlotMessageCodec[A](RootWrapperCodec.tableOf(inner)) {
+private[protobuf] sealed abstract class WrapperCodec[A](inner: ProtobufCodec[A])
+    extends SlotMessageCodec[A](WrapperCodec.tableOf(inner)) {
   private[this] val slot = table.slots(0)
 
   val messageDef: MessageDef = {
@@ -548,19 +601,171 @@ private[protobuf] final class RootWrapperCodec[A](inner: ProtobufCodec[A])
 
   private[protobuf] val descriptor: ProtoType = ProtoType.MessageRef(messageDef)
 
-  private[protobuf] override def isRootMessage: Boolean = true
-
   protected def finish(regs: Registers, setCase: Int): A = regs.getObject(0L).asInstanceOf[A]
 
   def writeBody(x: A, out: ProtobufWriter): Unit = slot.writeValue(x, out)
 }
 
-private[protobuf] object RootWrapperCodec {
+private[protobuf] object WrapperCodec {
   def tableOf(inner: ProtobufCodec[?]): SlotTable = {
     val slot = new FieldSlot(1, "value", null, -1, 0L, 0, false, FieldSlot.NoDefault)
     slot.setCodec(inner)
     val table = new SlotTable(Array(slot))
     table.init(RegisterOffset(objects = 1))
+    table
+  }
+}
+
+/** The root wrapper of a codec whose type is not a message of the generated file (4.1). */
+private[protobuf] final class RootWrapperCodec[A](inner: ProtobufCodec[A]) extends WrapperCodec[A](inner) {
+  private[protobuf] override def isRootMessage: Boolean = true
+}
+
+/**
+ * The value wrapper of a non-singular codec (an optional, repeated or map
+ * codec) in a position that proto3 restricts to singular types: the element of
+ * an optional or repeated field, a map key or value, or a `oneof` member (4.8).
+ */
+private[protobuf] final class ValueWrapperCodec[A](inner: ProtobufCodec[A]) extends WrapperCodec[A](inner)
+
+private[protobuf] object ValueWrapperCodec {
+
+  /** `codec` when it is singular, else `codec` in a value wrapper (4.8). */
+  def singular(codec: ProtobufCodec[?]): SingularCodec[Any] = codec match {
+    case singular: SingularCodec[?] => singular.asInstanceOf[SingularCodec[Any]]
+    case _                          => new ValueWrapperCodec[Any](codec.asInstanceOf[ProtobufCodec[Any]])
+  }
+}
+
+/**
+ * A variant as a message with one `oneof value` (4.7): a slot per case, numbered
+ * by `FieldNumbers.oneofCaseNumbers`, each with a register of its own by type
+ * tag and the span `.when[Case]`. The member of the value's case is written
+ * whatever its value, and decoding fails when no case is set.
+ */
+private[protobuf] final class OneofCodec[A](
+  private[protobuf] val typeId: TypeId[?],
+  table: SlotTable,
+  val messageDef: MessageDef,
+  discriminator: Discriminator[A]
+) extends SlotMessageCodec[A](table) {
+  private[this] val noCase = s"No case of ${typeId.fullName} is set"
+
+  private[protobuf] val descriptor: ProtoType = ProtoType.MessageRef(messageDef)
+
+  private[protobuf] override def isRootMessage: Boolean = true
+
+  override def decodesEmpty: Boolean = false
+
+  protected def finish(regs: Registers, setCase: Int): A =
+    if (setCase < 0) ProtobufReader.error(noCase)
+    else table.caseSlots(setCase).load(regs).asInstanceOf[A]
+
+  def writeBody(x: A, out: ProtobufWriter): Unit = table.slots(discriminator.discriminate(x)).writeValue(x, out)
+}
+
+/**
+ * `Either[A, B]` as the message `oneof value { A' left = 1; B' right = 2; }`
+ * (4.7), built with `Left` and `Right`, with the spans `.when[Left]` and
+ * `.when[Right]`.
+ */
+private[protobuf] final class EitherCodec[A](
+  private[protobuf] val typeId: TypeId[?],
+  table: SlotTable,
+  val messageDef: MessageDef
+) extends SlotMessageCodec[A](table) {
+  private[this] val left   = table.slots(0)
+  private[this] val right  = table.slots(1)
+  private[this] val noCase = s"No case of ${typeId.fullName} is set"
+
+  private[protobuf] val descriptor: ProtoType = ProtoType.MessageRef(messageDef)
+
+  private[protobuf] override def isRootMessage: Boolean = true
+
+  override def decodesEmpty: Boolean = false
+
+  protected def finish(regs: Registers, setCase: Int): A = (setCase match {
+    case 0 => new Left(left.load(regs))
+    case 1 => new Right(right.load(regs))
+    case _ => ProtobufReader.error(noCase)
+  }).asInstanceOf[A]
+
+  def writeBody(x: A, out: ProtobufWriter): Unit = x match {
+    case l: Left[?, ?] => left.writeValue(l.value, out)
+    case r             => right.writeValue(r.asInstanceOf[Right[?, ?]].value, out)
+  }
+}
+
+/**
+ * The entry `<Map>Entry { K' key = 1; V' value = 2; }` of a map of `typeId`
+ * (4.6). `readBody` returns its registers, from which `key` and `value` read
+ * the two fields; `writeBody` writes an entry (`KeyValue`) of the map's
+ * deconstructor. The slots of a `map<>` entry write zero values, as
+ * protobuf-java does (`writesZeroes`); those of a declared entry follow 4.3.
+ */
+private[protobuf] final class EntryCodec[M[_, _]](
+  private[protobuf] val typeId: TypeId[?],
+  table: SlotTable,
+  deconstructor: MapDeconstructor[M]
+) extends SlotMessageCodec[Any](table) {
+  private[this] val keySlot   = table.slots(0)
+  private[this] val valueSlot = table.slots(1)
+
+  val messageDef: MessageDef = {
+    val definition =
+      new MessageDef(DefKey(typeId, DefRole.Entry), MessageKind.Entry, ProtoModel.entryBaseName(typeId))
+    definition.fields = IndexedSeq(
+      FieldDef("key", 1, keySlot.codec.fieldLabel, keySlot.codec.descriptor),
+      FieldDef("value", 2, valueSlot.codec.fieldLabel, valueSlot.codec.descriptor)
+    )
+    definition
+  }
+
+  private[protobuf] val descriptor: ProtoType = ProtoType.MessageRef(messageDef)
+
+  /** The Protobuf type of the key. */
+  def keyDescriptor: ProtoType = keySlot.codec.descriptor
+
+  /** The Protobuf type of the value. */
+  def valueDescriptor: ProtoType = valueSlot.codec.descriptor
+
+  /** The key of the entry whose registers `readBody` returned. */
+  def key(regs: Registers): Any = keySlot.load(regs)
+
+  /** The value of the entry whose registers `readBody` returned. */
+  def value(regs: Registers): Any = valueSlot.load(regs)
+
+  protected def finish(regs: Registers, setCase: Int): Any = regs
+
+  def writeBody(x: Any, out: ProtobufWriter): Unit = {
+    val kv = x.asInstanceOf[deconstructor.KeyValue[Any, Any]]
+    keySlot.writeValue(deconstructor.getKey(kv), out)
+    valueSlot.writeValue(deconstructor.getValue(kv), out)
+  }
+}
+
+private[protobuf] object EntryCodec {
+
+  /**
+   * The slot table of an entry whose key has the type tag `keyTag` and takes
+   * `keyRegisters`, followed by the value's register.
+   */
+  def tableOf(
+    key: ProtobufCodec[?],
+    keyTag: Int,
+    keyRegisters: RegisterOffset.RegisterOffset,
+    value: ProtobufCodec[?],
+    valueTag: Int,
+    valueRegisters: RegisterOffset.RegisterOffset,
+    writesZeroes: Boolean
+  ): SlotTable = {
+    val keySlot = new FieldSlot(1, "key", null, -1, 0L, keyTag, writesZeroes, FieldSlot.NoDefault)
+    keySlot.setCodec(key)
+    val valueSlot = new FieldSlot(2, "value", null, -1, keyRegisters, valueTag, writesZeroes, FieldSlot.NoDefault)
+    valueSlot.setCodec(value)
+    valueSlot.keySlot = keySlot
+    val table = new SlotTable(Array(keySlot, valueSlot))
+    table.init(RegisterOffset.add(keyRegisters, valueRegisters))
     table
   }
 }

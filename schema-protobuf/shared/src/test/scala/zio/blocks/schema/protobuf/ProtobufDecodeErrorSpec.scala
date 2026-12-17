@@ -19,15 +19,70 @@ package zio.blocks.schema.protobuf
 import zio.blocks.schema.{Schema, SchemaBaseSpec}
 import zio.blocks.schema.json.Json
 import zio.blocks.schema.protobuf.ProtobufTestUtils._
+import zio.blocks.typeid.TypeId
 import zio.test._
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time._
 import java.util.{Currency, UUID}
 
 object ProtobufDecodeErrorSpec extends SchemaBaseSpec {
+  private[this] final val Owner = "zio.blocks.schema.protobuf.ProtobufDecodeErrorSpec"
+
   case class Narrows(b: Byte, s: Short, c: Char)
   object Narrows {
     implicit val schema: Schema[Narrows] = Schema.derived
+  }
+
+  enum Status derives Schema {
+    case Active, Inactive
+  }
+
+  case class Account(status: Status)
+  object Account {
+    implicit val schema: Schema[Account] = Schema.derived
+  }
+
+  sealed trait Payment
+  object Payment {
+    case class Card(number: String) extends Payment
+    case object Cash                extends Payment
+
+    implicit val schema: Schema[Payment] = Schema.derived
+  }
+
+  case class Pay(method: Payment, result: Either[Int, String])
+  object Pay {
+    implicit val schema: Schema[Pay] = Schema.derived
+  }
+
+  case class ByPayment(m: Map[Payment, Int])
+  object ByPayment {
+    implicit val schema: Schema[ByPayment] = Schema.derived
+  }
+
+  case class ByResult(m: Map[Either[Int, String], Int])
+  object ByResult {
+    implicit val schema: Schema[ByResult] = Schema.derived
+  }
+
+  case class ById(m: Map[String, UUID])
+  object ById {
+    implicit val schema: Schema[ById] = Schema.derived
+  }
+
+  case class Positive(n: Int)
+  object Positive {
+    def make(n: Int): Positive =
+      if (n > 0) new Positive(n)
+      else throw new IllegalArgumentException(s"$n is not positive")
+
+    implicit val typeId: TypeId[Positive] = TypeId.of[Positive]
+    implicit val schema: Schema[Positive] = Schema[Int].transform[Positive](make, _.n)
+  }
+
+  case class Limits(p: Positive, ps: List[Positive])
+  object Limits {
+    implicit val schema: Schema[Limits] = Schema.derived
   }
 
   case class Needs(a: Int, id: UUID)
@@ -128,6 +183,26 @@ object ProtobufDecodeErrorSpec extends SchemaBaseSpec {
       test("a missing field without a zero value") {
         decodeError[Needs]("08 01", "Missing field number 2", ".") &&
         decodeError[Needs]("", "Missing field number 2", ".")
+      },
+      test("an unknown enum value") {
+        decodeError[Status]("08 07", s"Unknown value 7 of enum $Owner.Status", ".") &&
+        decodeError[Account]("08 02", s"Unknown value 2 of enum $Owner.Status", ".status")
+      },
+      test("a variant message with no case set") {
+        decodeError[Payment]("", s"No case of $Owner.Payment is set", ".") &&
+        decodeError[Payment]("18 01", s"No case of $Owner.Payment is set", ".") &&
+        decodeError[Pay]("0a 00 12 02 08 00", s"No case of $Owner.Payment is set", ".method")
+      },
+      test("an Either message with no case set") {
+        decodeError[Either[Int, String]]("", "No case of scala.util.Either is set", ".") &&
+        decodeError[Pay]("0a 02 12 00 12 00", "No case of scala.util.Either is set", ".result")
+      },
+      test("a declared entry without its key, when the key has no zero value") {
+        decodeError[ByPayment]("0a 02 10 05", "Missing field number 1", ".m.at(0)") &&
+        decodeError[ByResult]("0a 04 0a 02 08 01 0a 02 10 05", "Missing field number 1", ".m.at(1)")
+      },
+      test("a map<> entry without its value, when the value has no zero value") {
+        decodeError[ById]("0a 03 0a 01 61", "Missing field number 2", ".m.at(0)")
       }
     ),
     suite("passed through")(
@@ -209,6 +284,13 @@ object ProtobufDecodeErrorSpec extends SchemaBaseSpec {
         passedThroughError[Values]("a2 01 10 08 ff ff ff ff ff ff ff ff 7f 10 80 94 eb dc 03", ".duration")(
           Duration.ofSeconds(Long.MaxValue, 1000000000L)
         )
+      },
+      test("a newtype's wrap, at .wrapped") {
+        passedThroughError[Limits]("08 fb ff ff ff ff ff ff ff ff 01", ".p.wrapped")(Positive.make(-5)) &&
+        passedThroughError[Limits]("", ".p.wrapped")(Positive.make(0)) &&
+        passedThroughError[Limits]("08 01 12 02 01 00", ".ps.at(1).wrapped")(Positive.make(0)) &&
+        passedThroughError[Positive]("", ".wrapped")(Positive.make(0)) &&
+        decodes("08 02 12 01 03", Limits(Positive(2), List(Positive(3))))
       },
       test("the helper fails when the call does not fail") {
         val result =

@@ -144,6 +144,30 @@ private[protobuf] object ProtoModel {
   def entryBaseName(typeId: TypeId[?]): String = typeBaseName(typeId) + "Entry"
 
   /**
+   * Whether `tpe` is a type that proto3 allows as the key of a `map<>` field:
+   * one of the ten integer types, `bool` or `string` (4.6).
+   */
+  def isMapKey(tpe: ProtoType): Boolean = tpe match {
+    case ProtoType.Scalar(name) => mapKeyScalars.contains(name)
+    case _                      => false
+  }
+
+  private[this] val mapKeyScalars: Set[String] = Set(
+    "int32",
+    "int64",
+    "uint32",
+    "uint64",
+    "sint32",
+    "sint64",
+    "fixed32",
+    "fixed64",
+    "sfixed32",
+    "sfixed64",
+    "bool",
+    "string"
+  )
+
+  /**
    * The field rule of 8.2: `NameMapper.SnakeCase` of `scalaName` with every
    * character outside ASCII `[A-Za-z0-9_]` replaced by `_`, `field_<number>`
    * (`field_neg_<digits>` for a negative number) when no ASCII letter or digit

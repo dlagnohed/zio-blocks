@@ -85,11 +85,19 @@ abstract class ProtobufCodec[A] private[protobuf] () extends BinaryCodec[A] {
   /** Whether the codec is a message of the generated file, so it is the root message itself. */
   private[protobuf] def isRootMessage: Boolean = false
 
-  /** The message codec of a message slot of this codec (9.1), or `null`. */
+  /**
+   * The innermost message codec of a message slot of this codec (9.1), or
+   * `null` when a slot of this codec is not a message slot.
+   */
   private[protobuf] def mergeTarget: MessageCodec[Any] = null
 
-  /** Turns the decoded value of `mergeTarget` into a value of this codec. */
-  private[protobuf] def fromMerged(value: Any): Any = value
+  /**
+   * Decodes the body of a message slot of this codec, the reader's current
+   * frame, to the slot's value: the message of `mergeTarget`, then
+   * `Some`/`Present` for an optional and the newtypes' `wrap`, each adding its
+   * path segment to an error.
+   */
+  private[protobuf] def readMerged(in: ProtobufReader): Any = mergeTarget.readBody(in)
 
   /** The message that `decode` and `encode` use at the top level (4.1). */
   private[protobuf] lazy val rootMessage: MessageCodec[A] =

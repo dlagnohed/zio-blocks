@@ -63,6 +63,29 @@ object ProtobufWireSpec extends SchemaBaseSpec {
     implicit val schema: Schema[Holder] = Schema.derived
   }
 
+  case class Node(next: Option[Node])
+  object Node {
+    implicit val schema: Schema[Node] = Schema.derived
+  }
+
+  /** `depth` nested `next` fields around `innermost`, the body of the deepest `Node`. */
+  private[this] def nestedNodes(depth: Int, innermost: Array[Byte]): Array[Byte] = {
+    var body = innermost
+    var idx  = 0
+    while (idx < depth) {
+      val length = body.length
+      val prefix =
+        if (length < 0x80) Array[Byte](0x0a, length.toByte)
+        else Array[Byte](0x0a, ((length & 0x7f) | 0x80).toByte, (length >>> 7).toByte)
+      body = prefix ++ body
+      idx += 1
+    }
+    body
+  }
+
+  /** `Node` with `depth` nested `Some`s. */
+  private[this] def nested(depth: Int): Node = (1 to depth).foldLeft(Node(None))((node, _) => Node(Some(node)))
+
   private[this] val sample = Sample(150, "ab", 1.0, true, -1L)
 
   private[this] def repeat(hex: String, count: Int): String = List.fill(count)(hex).mkString(" ")
@@ -253,6 +276,17 @@ object ProtobufWireSpec extends SchemaBaseSpec {
       test("a group cannot reach past the field occurrence it starts in") {
         decodeError[Holder]("0a 01 0b", "Unexpected end of input", ".inner") &&
         decodeError[Holder]("0a 01 0b 0a 01 0c", "Unexpected end of input", ".inner")
+      },
+      test("99 nested messages and one group decode") {
+        decodesTo(codecOf[Node].decode(nestedNodes(99, fromHex("13 14"))), nested(99))
+      },
+      test("99 nested messages and two groups fail with the nesting error") {
+        decodeErrorBytes(
+          nestedNodes(99, fromHex("13 13 14 14")),
+          "Message nesting exceeds 100 levels",
+          ".next.when[Some]" * 99,
+          codecOf[Node]
+        )
       }
     ),
     suite("writer")(
