@@ -56,7 +56,25 @@ object ProtocSpec extends SchemaBaseSpec {
       |}
       |""".stripMargin
 
+  /**
+   * protoc compiles `codec.protoFile(packageName)` under `--fatal_warnings`
+   * with exit code 0 and an empty log, and protobuf-java builds its descriptor
+   * (`Protoc.compile` fails the test otherwise).
+   */
+  private[this] def compiles(name: String, codec: ProtobufCodec[?], packageName: String): Spec[Any, Throwable] =
+    test(name) {
+      ZIO.attemptBlocking(Protoc.compile(codec.protoFile(packageName))).map { file =>
+        assertTrue(file.getName == "generated.proto", file.getPackage == packageName)
+      }
+    }
+
   def spec: Spec[TestEnvironment, Any] = suite("ProtocSpec")(
+    suite("every ProtoFileGoldens entry compiles")(
+      ProtoFileGoldens.all.map(golden => compiles(golden.name, golden.codec, golden.packageName))*
+    ),
+    suite("every GoldenVectors codec's file compiles")(
+      GoldenVectors.all.map(vector => compiles(vector.name, vector.codec, "vectors.v1"))*
+    ),
     suite("the Protoc helper")(
       test("compiles a valid file and returns protobuf-java's descriptors, once per text") {
         for {

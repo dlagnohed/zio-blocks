@@ -40,6 +40,8 @@ import scala.util.control.NonFatal
  * `google.protobuf.Int32Value`. A message has no terminator, so `decode`
  * consumes its whole input, and an empty input decodes like a message whose
  * fields are all absent: `0` for an `Int`, and a record of absent fields.
+ * `protoFile` renders the proto3 `.proto` file that describes these messages,
+ * from which `protoc` generates code for other languages.
  *
  * Every `decode` method returns `Left` with one
  * [[zio.blocks.schema.SchemaError]] for the first problem found: an expectation
@@ -214,6 +216,54 @@ abstract class ProtobufCodec[A] private[protobuf] () extends BinaryCodec[A] {
       output.put(writer.toByteArray)
     } finally writer.release()
   }
+
+  /**
+   * Renders the proto3 `.proto` file that describes the bytes this codec reads
+   * and writes, in the package `packageName`, or with no `package` line for
+   * `""`. The first message is the one that `encode` writes, and every message
+   * and enum it reaches follows at the top level of the file, in the order the
+   * fields first refer to them. The file imports exactly the well-known types
+   * it uses (`google.protobuf.Timestamp`, `Duration` and `Empty`) and names
+   * them with a leading dot. The same codec always renders the same text, and
+   * `protoc` compiles it without errors or warnings.
+   *
+   * Fields keep their numbers and declaration order, with names in
+   * `snake_case`, and enum values take their enum's name as a prefix, as in
+   * `TIER_FREE = 0`. A name that would clash in protoc gets a suffix: `2`,
+   * `3`, ... after the name of a message or an enum, and `_2`, `_3`, ... after
+   * the name of a field or an enum value. A type is written once when all its
+   * uses have the same bytes. When an override changes the encoding inside one
+   * use, such as `$(_.customer.billing.zip)`, the uses get messages of their
+   * own, named like other clashes (`Customer` and `Customer2`).
+   *
+   * {{{
+   * import zio.blocks.schema._
+   *
+   * case class Parcel(id: Long, tags: List[String], shippedAt: java.time.Instant)
+   * object Parcel {
+   *   implicit val schema: Schema[Parcel] = Schema.derived
+   * }
+   *
+   * println(Schema[Parcel].derive(ProtobufFormat).protoFile("shipping.v1"))
+   * // syntax = "proto3";
+   * //
+   * // package shipping.v1;
+   * //
+   * // import "google/protobuf/timestamp.proto";
+   * //
+   * // message Parcel {
+   * //   int64 id = 1;
+   * //   repeated string tags = 2;
+   * //   .google.protobuf.Timestamp shipped_at = 3;
+   * // }
+   * }}}
+   *
+   * @throws java.lang.IllegalArgumentException
+   *   when `packageName` is not identifiers (`[A-Za-z_][A-Za-z0-9_]*`)
+   *   separated by dots, or is `google.protobuf` or a package inside it, which
+   *   belong to Google's well-known types
+   */
+  def protoFile(packageName: String): String = ProtoRenderer.render(rootMessage.messageDef, packageName)
 
   private[this] def toError(error: Throwable): SchemaError = new SchemaError(
     new ::(
