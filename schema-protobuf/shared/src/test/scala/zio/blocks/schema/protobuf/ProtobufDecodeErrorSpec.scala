@@ -16,7 +16,7 @@
 
 package zio.blocks.schema.protobuf
 
-import zio.blocks.schema.{Schema, SchemaBaseSpec}
+import zio.blocks.schema.{DynamicValue, Schema, SchemaBaseSpec}
 import zio.blocks.schema.json.Json
 import zio.blocks.schema.protobuf.ProtobufTestUtils._
 import zio.blocks.typeid.TypeId
@@ -68,6 +68,11 @@ object ProtobufDecodeErrorSpec extends SchemaBaseSpec {
   case class ById(m: Map[String, UUID])
   object ById {
     implicit val schema: Schema[ById] = Schema.derived
+  }
+
+  case class Payload(value: DynamicValue)
+  object Payload {
+    implicit val schema: Schema[Payload] = Schema.derived
   }
 
   case class Positive(n: Int)
@@ -196,6 +201,13 @@ object ProtobufDecodeErrorSpec extends SchemaBaseSpec {
       test("an Either message with no case set") {
         decodeError[Either[Int, String]]("", "No case of scala.util.Either is set", ".") &&
         decodeError[Pay]("0a 02 12 00 12 00", "No case of scala.util.Either is set", ".result")
+      },
+      test("a DynamicValue message with no case set, also inside another DynamicValue") {
+        val message = "No case of zio.blocks.schema.DynamicValue is set"
+        decodeError[DynamicValue]("", message, ".") &&
+        decodeError[DynamicValue]("a0 02 01", message, ".") &&
+        decodeError[Payload]("0a 00", message, ".value") &&
+        decodeError[Payload]("0a 07 fa 01 04 0a 02 12 00", message, ".value")
       },
       test("a declared entry without its key, when the key has no zero value") {
         decodeError[ByPayment]("0a 02 10 05", "Missing field number 1", ".m.at(0)") &&

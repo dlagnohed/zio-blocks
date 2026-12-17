@@ -63,8 +63,19 @@ import scala.collection.mutable.ArrayBuffer
  *   - A value that proto3 cannot hold where it is, such as an `Option` in a
  *     `List`, a `List` in an `Option` or a `List` as a map value: a message
  *     with one field, `value = 1`, that holds it.
- *   - `DynamicValue` is not implemented yet: deriving a codec that contains one
- *     fails with an `UnsupportedOperationException`.
+ *   - A `DynamicValue`: the message `DynamicValue`, whose `oneof value` has a
+ *     member for each primitive type, numbered 1 to 30 in the order of
+ *     `PrimitiveValue#typeIndex`, then `record_value = 31`,
+ *     `variant_value = 32`, `sequence_value = 33`, `map_value = 34` and
+ *     `null_value = 35`. Records, variants, sequences and maps are the
+ *     messages `DynamicRecord`, `DynamicVariant`, `DynamicSequence` and
+ *     `DynamicMap`, which keep the order and the duplicates of record fields,
+ *     sequence elements and map entries. Decoding allows 100 levels of nested
+ *     messages, and each record field or map entry takes three of them and
+ *     each sequence element or variant value two, so a decoded `DynamicValue`
+ *     holds at most 33 nested records or maps, or 50 nested sequences or
+ *     variants. `encode` writes deeper values too, and decoding them fails
+ *     with `Message nesting exceeds 100 levels`.
  *
  * Fields are written in field-number order. A field whose value is the proto3
  * default, such as `0`, `false`, `""`, an empty sequence or the enum value 0, is
@@ -74,14 +85,15 @@ import scala.collection.mutable.ArrayBuffer
  * An absent field of a type with no proto3 default, such as `UUID` or a variant,
  * decodes to its Scala default or fails with `Missing field number N`.
  *
- * At the top level, a value that is not a record, a `oneof` variant or an
- * `Either`, such as an `Int`, an enum value or a `List`, is written as a
- * message with one field, `value = 1`. Decoding errors carry the path to the
- * failing value: `.sensor` for a field, `.when[Card]` for a case
+ * At the top level, a value that is not a record, a `oneof` variant, an
+ * `Either` or a `DynamicValue`, such as an `Int`, an enum value or a `List`, is
+ * written as a message with one field, `value = 1`. Decoding errors carry the
+ * path to the failing value: `.sensor` for a field, `.when[Card]` for a case
  * (`.when[Some]`, `.when[Left]` and `.when[Right]` for `Option` and `Either`),
  * `.at(1)` for an element of a sequence or for a map entry by its index,
  * `.atKey(1)` for the value of a map entry whose key came first, and `.wrapped`
- * for the inside of a wrapper.
+ * for the inside of a wrapper. An error inside a `DynamicValue` has the path
+ * of the `DynamicValue`, with no segments below it.
  *
  * {{{
  * import zio.blocks.schema._
@@ -265,7 +277,9 @@ object ProtobufCodecDeriver extends Deriver[ProtobufCodec] {
     modifiers: Seq[Modifier.Reflect],
     defaultValue: Option[DynamicValue],
     examples: Seq[DynamicValue]
-  )(implicit F: HasBinding[F], D: HasInstance[F]): Lazy[ProtobufCodec[DynamicValue]] = notImplemented("dynamic value")
+  )(implicit F: HasBinding[F], D: HasInstance[F]): Lazy[ProtobufCodec[DynamicValue]] =
+    if (binding.isInstanceOf[Binding[?, ?]]) Lazy(DynamicValueCodec.codec)
+    else binding.asInstanceOf[BindingInstance[ProtobufCodec, ?, DynamicValue]].instance
 
   override def deriveWrapper[F[_, _], A, B](
     wrapped: Reflect[F, B],
@@ -291,9 +305,6 @@ object ProtobufCodecDeriver extends Deriver[ProtobufCodec] {
     new ThreadLocal[java.util.HashMap[TypeId[?], RecordShape]] {
       override def initialValue: java.util.HashMap[TypeId[?], RecordShape] = new java.util.HashMap
     }
-
-  private[this] def notImplemented[A](kind: String): Lazy[ProtobufCodec[A]] =
-    Lazy(throw new UnsupportedOperationException(s"schema-protobuf: $kind codecs are not implemented yet"))
 
   /** Whether a case of a variant is a record without fields or an enumeration. */
   private[this] def isEnumerationCase[F[_, _]](term: Term[F, ?, ?]): Boolean = {

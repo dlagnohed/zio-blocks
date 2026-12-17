@@ -39,6 +39,7 @@ object GoldenVectorsSpec extends SchemaBaseSpec {
     suite("oneofs")(GoldenVectors.oneofs.map(check(_))*),
     suite("integer elements")(GoldenVectors.integerElements.map(check(_))*),
     suite("integer keys")(GoldenVectors.integerKeys.map(check(_))*),
+    suite("dynamic values")(GoldenVectors.dynamicValues.map(check(_))*),
     test("names are unique") {
       val names = GoldenVectors.all.map(_.name)
       assertTrue(names.distinct == names)

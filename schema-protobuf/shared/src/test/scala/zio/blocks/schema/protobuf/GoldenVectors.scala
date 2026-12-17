@@ -18,7 +18,7 @@ package zio.blocks.schema.protobuf
 
 import zio.blocks.chunk.Chunk
 import zio.blocks.maybe.Maybe
-import zio.blocks.schema.{Modifier, Schema}
+import zio.blocks.schema.{DynamicValue, Modifier, PrimitiveValue, Schema}
 import zio.blocks.typeid.TypeId
 import java.time._
 import java.util.{Currency, UUID}
@@ -238,6 +238,17 @@ object GoldenVectors {
   case class LongKeyMap(m: Map[Long, String])
   object LongKeyMap {
     implicit val schema: Schema[LongKeyMap] = Schema.derived
+  }
+
+  case class DynamicFields(
+    one: DynamicValue,
+    maybe: Option[DynamicValue],
+    many: List[DynamicValue],
+    byName: Map[String, DynamicValue],
+    byValue: Map[DynamicValue, Int]
+  )
+  object DynamicFields {
+    implicit val schema: Schema[DynamicFields] = Schema.derived
   }
 
   /** The schema of the union `Int | String`, whose members are `string string = 1;` and `int32 int = 2;`. */
@@ -693,8 +704,189 @@ object GoldenVectors {
       }
     }
 
+  private[this] def dynamic(name: String, value: DynamicValue, hex: String): GoldenVector[?] =
+    vector[DynamicValue](name, value, hex)
+
+  private[this] def primitive(value: PrimitiveValue): DynamicValue = DynamicValue.Primitive(value)
+
+  private[this] def int(value: Int): DynamicValue = primitive(PrimitiveValue.Int(value))
+
+  /**
+   * The `DynamicValue` family (4.10): every member of the `oneof`, which is
+   * written whatever its value (`Primitive(Int(0))` is `28 00`), records,
+   * sequences and maps that keep their order and duplicates, and a
+   * `DynamicValue` as a field, an optional, a repeated element, a `map<>` value
+   * and a declared entry's key.
+   */
+  val dynamicValues: List[GoldenVector[?]] = List(
+    dynamic("DynamicValue Unit", DynamicValue.unit, "0a 00"),
+    dynamic("DynamicValue Boolean false", primitive(PrimitiveValue.Boolean(false)), "10 00"),
+    dynamic("DynamicValue Boolean true", primitive(PrimitiveValue.Boolean(true)), "10 01"),
+    dynamic("DynamicValue Byte 0", primitive(PrimitiveValue.Byte(0)), "18 00"),
+    dynamic("DynamicValue Byte -1", primitive(PrimitiveValue.Byte(-1)), s"18 $minusOne32"),
+    dynamic("DynamicValue Short 300", primitive(PrimitiveValue.Short(300)), "20 ac 02"),
+    dynamic("DynamicValue Int 0", int(0), "28 00"),
+    dynamic("DynamicValue Int 150", int(150), "28 96 01"),
+    dynamic("DynamicValue Int -1", int(-1), s"28 $minusOne32"),
+    dynamic("DynamicValue Long 0", primitive(PrimitiveValue.Long(0L)), "30 00"),
+    dynamic("DynamicValue Long max", primitive(PrimitiveValue.Long(Long.MaxValue)), "30 ff ff ff ff ff ff ff ff 7f"),
+    dynamic("DynamicValue Float 0.0", primitive(PrimitiveValue.Float(0.0f)), "3d 00 00 00 00"),
+    dynamic("DynamicValue Float -1.5", primitive(PrimitiveValue.Float(-1.5f)), "3d 00 00 c0 bf"),
+    dynamic("DynamicValue Double 0.0", primitive(PrimitiveValue.Double(0.0)), "41 00 00 00 00 00 00 00 00"),
+    dynamic("DynamicValue Double -0.0", primitive(PrimitiveValue.Double(-0.0)), "41 00 00 00 00 00 00 00 80"),
+    dynamic("DynamicValue Double NaN", primitive(PrimitiveValue.Double(Double.NaN)), "41 00 00 00 00 00 00 f8 7f"),
+    dynamic("DynamicValue Char 0", primitive(PrimitiveValue.Char('\u0000')), "48 00"),
+    dynamic("DynamicValue Char lone surrogate", primitive(PrimitiveValue.Char('\ud800')), "48 80 b0 03"),
+    dynamic("DynamicValue String empty", primitive(PrimitiveValue.String("")), "52 00"),
+    dynamic("DynamicValue String a", primitive(PrimitiveValue.String("a")), "52 01 61"),
+    lossy[DynamicValue](
+      "DynamicValue String lone surrogate",
+      primitive(PrimitiveValue.String("\udc00")),
+      "52 01 3f",
+      primitive(PrimitiveValue.String("?"))
+    ),
+    dynamic("DynamicValue BigInt", primitive(PrimitiveValue.BigInt(BigInt(-42))), "5a 03 2d 34 32"),
+    dynamic(
+      "DynamicValue BigDecimal",
+      primitive(PrimitiveValue.BigDecimal(BigDecimal("-1.50"))),
+      "62 05 2d 31 2e 35 30"
+    ),
+    dynamic("DynamicValue DayOfWeek", primitive(PrimitiveValue.DayOfWeek(DayOfWeek.MONDAY)), "68 01"),
+    dynamic("DynamicValue Duration ZERO", primitive(PrimitiveValue.Duration(Duration.ZERO)), "72 00"),
+    dynamic(
+      "DynamicValue Duration -0.5s",
+      primitive(PrimitiveValue.Duration(Duration.ofSeconds(-1L, 500000000L))),
+      "72 0b 10 80 b6 ca 91 fe ff ff ff ff 01"
+    ),
+    dynamic("DynamicValue Instant EPOCH", primitive(PrimitiveValue.Instant(Instant.EPOCH)), "7a 00"),
+    dynamic(
+      "DynamicValue Instant",
+      primitive(PrimitiveValue.Instant(Instant.ofEpochSecond(1700000000L, 5L))),
+      "7a 08 08 80 e2 cf aa 06 10 05"
+    ),
+    dynamic(
+      "DynamicValue LocalDate",
+      primitive(PrimitiveValue.LocalDate(LocalDate.of(2024, 2, 29))),
+      "82 01 0a 32 30 32 34 2d 30 32 2d 32 39"
+    ),
+    dynamic(
+      "DynamicValue LocalDateTime",
+      primitive(PrimitiveValue.LocalDateTime(LocalDateTime.of(2024, 2, 29, 10, 15, 30))),
+      "8a 01 13 32 30 32 34 2d 30 32 2d 32 39 54 31 30 3a 31 35 3a 33 30"
+    ),
+    dynamic(
+      "DynamicValue LocalTime",
+      primitive(PrimitiveValue.LocalTime(LocalTime.of(10, 15, 30))),
+      "92 01 08 31 30 3a 31 35 3a 33 30"
+    ),
+    dynamic("DynamicValue Month", primitive(PrimitiveValue.Month(Month.DECEMBER)), "98 01 0c"),
+    dynamic(
+      "DynamicValue MonthDay",
+      primitive(PrimitiveValue.MonthDay(MonthDay.of(12, 3))),
+      "a2 01 07 2d 2d 31 32 2d 30 33"
+    ),
+    dynamic(
+      "DynamicValue OffsetDateTime",
+      primitive(PrimitiveValue.OffsetDateTime(OffsetDateTime.of(2024, 2, 29, 10, 15, 30, 0, ZoneOffset.ofHours(1)))),
+      "aa 01 19 32 30 32 34 2d 30 32 2d 32 39 54 31 30 3a 31 35 3a 33 30 2b 30 31 3a 30 30"
+    ),
+    dynamic(
+      "DynamicValue OffsetTime",
+      primitive(PrimitiveValue.OffsetTime(OffsetTime.of(10, 15, 30, 0, ZoneOffset.ofHours(-5)))),
+      "b2 01 0e 31 30 3a 31 35 3a 33 30 2d 30 35 3a 30 30"
+    ),
+    dynamic("DynamicValue Period", primitive(PrimitiveValue.Period(Period.of(1, 2, 3))), "ba 01 07 50 31 59 32 4d 33 44"),
+    dynamic("DynamicValue Year 0", primitive(PrimitiveValue.Year(Year.of(0))), "c0 01 00"),
+    dynamic("DynamicValue Year 2024", primitive(PrimitiveValue.Year(Year.of(2024))), "c0 01 e8 0f"),
+    dynamic(
+      "DynamicValue YearMonth",
+      primitive(PrimitiveValue.YearMonth(YearMonth.of(2024, 2))),
+      "ca 01 07 32 30 32 34 2d 30 32"
+    ),
+    dynamic(
+      "DynamicValue ZoneId",
+      primitive(PrimitiveValue.ZoneId(ZoneId.of("Europe/Paris"))),
+      "d2 01 0c 45 75 72 6f 70 65 2f 50 61 72 69 73"
+    ),
+    dynamic("DynamicValue ZoneOffset UTC", primitive(PrimitiveValue.ZoneOffset(ZoneOffset.UTC)), "d8 01 00"),
+    dynamic("DynamicValue ZoneOffset +01:00", primitive(PrimitiveValue.ZoneOffset(ZoneOffset.ofHours(1))), "d8 01 90 1c"),
+    dynamic(
+      "DynamicValue ZonedDateTime",
+      primitive(
+        PrimitiveValue.ZonedDateTime(ZonedDateTime.of(2024, 2, 29, 10, 15, 30, 0, ZoneId.of("Europe/Paris")))
+      ),
+      "e2 01 27 32 30 32 34 2d 30 32 2d 32 39 54 31 30 3a 31 35 3a 33 30 2b 30 31 3a 30 30 5b 45 75 72 6f 70 65 2f 50 61 72 69 73 5d"
+    ),
+    dynamic("DynamicValue Currency", primitive(PrimitiveValue.Currency(Currency.getInstance("EUR"))), "ea 01 03 45 55 52"),
+    dynamic(
+      "DynamicValue UUID",
+      primitive(PrimitiveValue.UUID(UUID.fromString("123e4567-e89b-12d3-a456-426614174000"))),
+      "f2 01 24 31 32 33 65 34 35 36 37 2d 65 38 39 62 2d 31 32 64 33 2d 61 34 35 36 2d 34 32 36 36 31 34 31 37 34 30 30 30"
+    ),
+    dynamic("DynamicValue Record empty", DynamicValue.Record.empty, "fa 01 00"),
+    dynamic("DynamicValue Record", DynamicValue.Record("a" -> int(1)), "fa 01 09 0a 07 0a 01 61 12 02 28 01"),
+    dynamic("DynamicValue Record empty name", DynamicValue.Record("" -> DynamicValue.Null), "fa 01 07 0a 05 12 03 9a 02 00"),
+    dynamic(
+      "DynamicValue Record order and duplicates",
+      DynamicValue.Record("b" -> int(1), "a" -> int(2), "b" -> int(3)),
+      "fa 01 1b 0a 07 0a 01 62 12 02 28 01 0a 07 0a 01 61 12 02 28 02 0a 07 0a 01 62 12 02 28 03"
+    ),
+    dynamic("DynamicValue Variant", DynamicValue.Variant("c", int(1)), "82 02 07 0a 01 63 12 02 28 01"),
+    dynamic(
+      "DynamicValue Variant empty case name",
+      DynamicValue.Variant("", DynamicValue.Null),
+      "82 02 05 12 03 9a 02 00"
+    ),
+    dynamic("DynamicValue Sequence empty", DynamicValue.Sequence.empty, "8a 02 00"),
+    dynamic(
+      "DynamicValue Sequence order and duplicates",
+      DynamicValue.Sequence(int(1), primitive(PrimitiveValue.String("a")), int(1)),
+      "8a 02 0d 0a 02 28 01 0a 03 52 01 61 0a 02 28 01"
+    ),
+    dynamic("DynamicValue Map empty", DynamicValue.Map.empty, "92 02 00"),
+    dynamic(
+      "DynamicValue Map",
+      DynamicValue.Map(primitive(PrimitiveValue.String("k")) -> int(1)),
+      "92 02 0b 0a 09 0a 03 52 01 6b 12 02 28 01"
+    ),
+    dynamic(
+      "DynamicValue Map duplicate keys",
+      DynamicValue.Map(int(1) -> DynamicValue.Null, int(1) -> DynamicValue.unit),
+      "92 02 15 0a 09 0a 02 28 01 12 03 9a 02 00 0a 08 0a 02 28 01 12 02 0a 00"
+    ),
+    dynamic("DynamicValue Null", DynamicValue.Null, "9a 02 00"),
+    dynamic(
+      "DynamicValue nested",
+      DynamicValue.Record(
+        "xs" -> DynamicValue.Sequence(
+          DynamicValue.Map(
+            DynamicValue.Null -> DynamicValue.Variant("v", primitive(PrimitiveValue.Instant(Instant.EPOCH)))
+          )
+        )
+      ),
+      "fa 01 23 0a 21 0a 02 78 73 12 1b 8a 02 18 0a 16 92 02 13 0a 11 0a 03 9a 02 00 12 0a 82 02 07 0a 01 76 12 02 7a 00"
+    ),
+    vector("DynamicFields zero", DynamicFields(int(0), None, Nil, Map.empty, Map.empty), "0a 02 28 00"),
+    vector(
+      "DynamicFields",
+      DynamicFields(
+        DynamicValue.Null,
+        Some(DynamicValue.unit),
+        List(int(1), DynamicValue.Null),
+        Map("k" -> primitive(PrimitiveValue.Boolean(false))),
+        Map(int(2) -> 3)
+      ),
+      "0a 03 9a 02 00 12 02 0a 00 1a 02 28 01 1a 03 9a 02 00 22 07 0a 01 6b 12 02 10 00 2a 06 0a 02 28 02 10 03"
+    ),
+    vector(
+      "DynamicFields zero entry value",
+      DynamicFields(int(0), None, Nil, Map.empty, Map(DynamicValue.Null -> 0)),
+      "0a 02 28 00 2a 05 0a 03 9a 02 00"
+    )
+  )
+
   /** Every entry. */
   val all: List[GoldenVector[?]] =
     primitives ++ records ++ integerEncodings ++ integerRoots ++ options ++ collections ++ maps ++ enums ++
-      wrappers ++ recursion ++ oneofs ++ integerElements ++ integerKeys
+      wrappers ++ recursion ++ oneofs ++ integerElements ++ integerKeys ++ dynamicValues
 }

@@ -33,8 +33,10 @@ import scala.util.control.NonFatal
  * derivation overrides of [[ProtobufCodecDeriver]].
  *
  * A record is encoded as a message whose fields are numbered from 1 in
- * declaration order. Any other value, such as an `Int`, is encoded as a
- * message with one field, `value = 1`, so `Schema[Int]` writes the bytes of
+ * declaration order, and a sealed trait with case classes, an `Either` and a
+ * `DynamicValue` are messages of their own too ([[ProtobufCodecDeriver]] lists
+ * every layout). Any other value, such as an `Int`, is encoded as a message
+ * with one field, `value = 1`, so `Schema[Int]` writes the bytes of
  * `google.protobuf.Int32Value`. A message has no terminator, so `decode`
  * consumes its whole input, and an empty input decodes like a message whose
  * fields are all absent: `0` for an `Int`, and a record of absent fields.
