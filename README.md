@@ -33,7 +33,7 @@ type to adopt:
 
 ```scala
 // ZIO Blocks schema module
-libraryDependencies += "dev.zio" %% "zio-blocks-schema" % "0.0.57"
+libraryDependencies += "dev.zio" %% "zio-blocks-schema" % "0.0.58"
 ```
 
 That line is for Scala 2.13 and Scala 3.9. On Scala 3.10 and newer, use `zio-blocks-next-schema` and add `scalacOptions += "-experimental"`. See [How to Add ZIO Blocks to Your Build](docs/./getting-started/installation.md) for Scala.js, scala-cli, and cross-building.
@@ -107,6 +107,7 @@ JSON support is built into `zio-blocks-schema`; the modules below add further fo
 | [BSON Codec](docs/./reference/schema/built-in-codecs/bson.md) | `zio-blocks-schema-bson` | JVM | 3.x | MongoDB-compatible BSON serialization with native type support |
 | [CSV Codec](docs/./reference/schema/built-in-codecs/csv.md) | `zio-blocks-schema-csv` | JVM · JS | 3.x | RFC 4180-compliant CSV serialization |
 | [MessagePack Codec](docs/./reference/schema/built-in-codecs/messagepack.md) | `zio-blocks-schema-messagepack` | JVM · JS | 3.x | Compact binary serialization with optimized streaming |
+| [Protobuf Codec](docs/./reference/schema/built-in-codecs/protobuf.md) | `zio-blocks-schema-protobuf` | JVM · JS | 3.x | Protocol Buffers (proto3) serialization with `.proto` file generation |
 | [Thrift Codec](docs/./reference/schema/built-in-codecs/thrift.md) | `zio-blocks-schema-thrift` | JVM | 3.x | Apache Thrift binary serialization with TBinaryProtocol |
 | [TOON Codec](docs/./reference/schema/built-in-codecs/toon.md) | `zio-blocks-schema-toon` | JVM · JS | 3.x | Token-oriented notation 30–60% smaller than JSON, tuned for LLM prompts |
 | [XML Codec](docs/./reference/schema/built-in-codecs/xml.md) | `zio-blocks-schema-xml` | JVM · JS | 3.x | Zero-dependency XML serialization with fluent navigation and patching |
@@ -202,16 +203,17 @@ object Person {
 }
 
 // Derive codecs for any format:
-val jsonCodec    = Schema[Person].derive(JsonFormat)        // JSON
-val avroCodec    = Schema[Person].derive(AvroFormat)        // Avro
-val toonCodec    = Schema[Person].derive(ToonFormat)        // TOON (LLM-optimized)
-val msgpackCodec = Schema[Person].derive(MessagePackFormat) // MessagePack
-val thriftCodec  = Schema[Person].derive(ThriftFormat)      // Thrift
+val jsonCodec     = Schema[Person].derive(JsonFormat)        // JSON
+val avroCodec     = Schema[Person].derive(AvroFormat)        // Avro
+val toonCodec     = Schema[Person].derive(ToonFormat)        // TOON (LLM-optimized)
+val msgpackCodec  = Schema[Person].derive(MessagePackFormat) // MessagePack
+val protobufCodec = Schema[Person].derive(ProtobufFormat)    // Protobuf
+val thriftCodec   = Schema[Person].derive(ThriftFormat)      // Thrift
 ```
 
 ### Key Features
 
-- **Universal Data Formats**: JSON built in, plus Avro, BSON, CSV, MessagePack, Thrift, TOON, XML, and YAML as separate modules, with Protobuf planned.
+- **Universal Data Formats**: JSON built in, plus Avro, BSON, CSV, MessagePack, Protobuf, Thrift, TOON, XML, and YAML as separate modules.
 - **High Performance**: Register-based design stores primitives directly in byte arrays, enabling zero-allocation serialization.
 - **Reflective Optics**: Type-safe lenses, prisms, and traversals with embedded structural metadata.
 - **Automatic Derivation**: Derive type class instances for any type with a schema.
@@ -219,7 +221,7 @@ val thriftCodec  = Schema[Person].derive(ThriftFormat)      // Thrift
 ### Installation
 
 ```scala
-libraryDependencies += "dev.zio" %% "zio-blocks-schema" % "0.0.57"
+libraryDependencies += "dev.zio" %% "zio-blocks-schema" % "0.0.58"
 ```
 
 See the [Schemas & Serialization](#schemas--serialization) rows above for the optional format modules.
@@ -318,7 +320,7 @@ Scope.global.scoped { scope =>
 ### Installation
 
 ```scala
-libraryDependencies += "dev.zio" %% "zio-blocks-scope" % "0.0.57"
+libraryDependencies += "dev.zio" %% "zio-blocks-scope" % "0.0.58"
 ```
 
 ### Example
@@ -393,7 +395,7 @@ val computed: Int =
 ### Installation
 
 ```scala
-libraryDependencies += "dev.zio" %% "zio-blocks-async" % "0.0.57"
+libraryDependencies += "dev.zio" %% "zio-blocks-async" % "0.0.58"
 ```
 
 ### Example
@@ -459,10 +461,10 @@ val frag = sql"SELECT * FROM user WHERE email = ${"alice@example.com"}"
 ### Installation
 
 ```scala
-libraryDependencies += "dev.zio" %% "zio-blocks-sql" % "0.0.57"
+libraryDependencies += "dev.zio" %% "zio-blocks-sql" % "0.0.58"
 
 // Optional ZIO integration
-libraryDependencies += "dev.zio" %% "zio-blocks-sql-zio" % "0.0.57"
+libraryDependencies += "dev.zio" %% "zio-blocks-sql-zio" % "0.0.58"
 ```
 
 ### Example
@@ -527,7 +529,7 @@ Every block in the catalog above links to its own reference page. The blocks
 large enough to have several pages start from an overview:
 
 - [Schema](docs/./reference/schema/index.md) - core type system, dynamic values, optics, validation, and schema evolution
-  - [Built-in Codecs](docs/./reference/schema/built-in-codecs/index.md) - JSON, Avro, BSON, CSV, MessagePack, Thrift, TOON, XML, and YAML
+  - [Built-in Codecs](docs/./reference/schema/built-in-codecs/index.md) - JSON, Avro, BSON, CSV, MessagePack, Protobuf, Thrift, TOON, XML, and YAML
   - [Schema Evolution](docs/./reference/schema/schema-evolution/index.md) - one-way and bidirectional type-safe conversions
 - [Telemetry](docs/./reference/telemetry/index.md) - tracing, logging, metrics, and OTLP export
 - [SQL](docs/./reference/sql/index.md) - codecs, fragments, tables, repositories, transactors, and dialects

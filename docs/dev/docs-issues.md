@@ -105,6 +105,38 @@ Found 2026-10-28 in one local run by the `remove-stale-datastar` session (worktr
 
 **Suggested fix.** First reproduce with plain `sbt --client` and a small heap (`SBT_OPTS=-Xmx2g`) to find who swallows the error. Then make `docs/mdoc` fail on it, or add a post-mdoc check, for example in `docs/checkDocsOnFreshWebsite` or a website unit test, that every source page has an output.
 
+### website: `website/README.md` says the landing page is generated from `docs/index.md` alone
+
+Found 2026-12-17 while revising the `schema-protobuf` design (branch `feat/schema-protobuf`, based on `main` at `5813850d`). From source; the commands below print this output on `5813850d` (re-run on 2026-12-18). The `schema-protobuf` change adds a line to `docs/dev/landing.md`, so on that branch `## Compatibility` is on line 336. Not present at `v0.0.58`: `docs/dev/landing.md` came with #2075 (`6f3db757`, 2026-12-10).
+
+**Summary.** #2075 moved the landing page's text (the "What Is" lead, the principles, the four walkthroughs and the compatibility table) from `docs/index.md` to `docs/dev/landing.md`. `website/README.md` still says that the landing page content is generated from `../docs/index.md` (lines 3 to 5), and its section "The `docs/index.md` contract" (line 23) lists `## What Is ZIO Blocks?`, `## Core Principles`, the walkthrough sections and `## Compatibility` as if they were in that page. AGENTS.md had the same gap in its README and website bullets; the `schema-protobuf` change fixes AGENTS.md.
+
+**Reproduction** (from the repository root):
+
+```shell
+git grep -n 'generated from' -- website/README.md
+git grep -n -e '^## What Is ZIO Blocks' -e '^## Core Principles' -e '^## Compatibility' -- docs/index.md docs/dev/landing.md
+git grep -n 'LANDING_SOURCE = ' -- website/scripts/build-catalog.mjs
+# website/README.md:4:content lives in `../docs/` (rendered through mdoc); the landing page content is generated from
+# website/README.md:200:GitHub Actions (`.github/workflows/ci.yml`, generated from `project/CiWorkflow.scala`) checks the site on every pull
+# docs/dev/landing.md:1:## What Is ZIO Blocks?
+# docs/dev/landing.md:7:## Core Principles
+# docs/dev/landing.md:335:## Compatibility
+# website/scripts/build-catalog.mjs:57:export const LANDING_SOURCE = 'docs/dev/landing.md';
+```
+
+`website/README.md:5` continues the sentence with `` `../docs/index.md`, and brand SVGs are copied from `../assets/logo/` ``.
+
+**Expected.** The README names both sources, as the generator does: the landing page is generated from `../docs/index.md` (the tagline and the catalog) and `../docs/dev/landing.md` (the hero, the principles, the walkthroughs and the compatibility table), and the contract applies to the two pages read as one document.
+
+**Root cause.** `website/scripts/build-catalog.mjs:57-66`: `LANDING_SOURCE` is `docs/dev/landing.md`, and `readLandingDocument` appends it to `docs/index.md` before `parseIndex` reads them. #2075 changed the generator and `build.sbt`'s `generateReadme`, but not the README's description.
+
+**Impact.** A contributor who follows the README looks for the hero, the principles or the compatibility table in `docs/index.md` and does not find them there.
+
+**Test gap.** None applies: the tests check the generator's behaviour, which is right, not the README's description of it.
+
+**Suggested fix.** Reword `website/README.md:3-5` and the heading and first sentence of its contract section (line 23 onward) as in "Expected".
+
 ## Resolved
 
 - Example projects' tests now run in CI, fixed in #1980 (merge `d639bff4e`, 2026-11-09): the step is now "Compile and test example projects" and runs `sbt test` in each `*-examples` build on the 3.9.x job. `sql-examples` got the same JDK 21 test-source guard that `telemetry-examples` and `capstone-examples` already had (the published `streams` jar is class file 65), so all three builds' tests run on the JDK 25 job only and skip with a warning on JDK 17. First CI run: sql-examples 8, telemetry-examples 11, capstone-examples 5 tests passed.

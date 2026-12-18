@@ -214,7 +214,7 @@ object Shape {
             }
           )
         ),
-        modifiers = Seq(Modifier.config("protobuf.field-id", "1"))
+        modifiers = Seq(Modifier.config("docs.category", "geometry"))
       ).doc("A geometric shape")
     )
 }

@@ -303,6 +303,7 @@ const sidebars = {
                      "reference/schema/built-in-codecs/bson",
                      "reference/schema/built-in-codecs/csv",
                      "reference/schema/built-in-codecs/messagepack",
+                     "reference/schema/built-in-codecs/protobuf",
                      "reference/schema/built-in-codecs/thrift",
                      "reference/schema/built-in-codecs/toon",
                      "reference/schema/built-in-codecs/xml",

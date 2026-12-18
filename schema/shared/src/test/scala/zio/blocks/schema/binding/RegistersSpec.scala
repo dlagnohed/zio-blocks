@@ -79,6 +79,20 @@ object RegistersSpec extends SchemaBaseSpec {
       registers.setDouble(RegisterOffset(doubles = 0), value)
       assert(registers.getDouble(RegisterOffset(doubles = 0)))(equalTo(value))
     },
+    test("set and get floats keep the raw bits of a NaN with a payload") {
+      // Parsed at run time, so that the Scala.js optimizer cannot fold the NaN into a constant.
+      val bits      = java.lang.Integer.parseUnsignedInt("7fc00001", 16)
+      val registers = Registers(RegisterOffset())
+      registers.setFloat(RegisterOffset(floats = 0), java.lang.Float.intBitsToFloat(bits))
+      assert(java.lang.Float.floatToRawIntBits(registers.getFloat(RegisterOffset(floats = 0))))(equalTo(bits))
+    },
+    test("set and get doubles keep the raw bits of a NaN with a payload") {
+      // Parsed at run time, so that the Scala.js optimizer cannot fold the NaN into a constant.
+      val bits      = java.lang.Long.parseUnsignedLong("7ff8000000000001", 16)
+      val registers = Registers(RegisterOffset())
+      registers.setDouble(RegisterOffset(doubles = 0), java.lang.Double.longBitsToDouble(bits))
+      assert(java.lang.Double.doubleToRawLongBits(registers.getDouble(RegisterOffset(doubles = 0))))(equalTo(bits))
+    },
     test("set and get chars") {
       val value: Char = '1'
       val registers   = Registers(RegisterOffset())

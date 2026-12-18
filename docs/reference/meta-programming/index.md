@@ -19,6 +19,7 @@ Scala erases most type information at runtime, so a `List[Int]` and a `List[Stri
 | [BSON Codec](../schema/built-in-codecs/bson.md)               | `zio-blocks-schema-bson`        | MongoDB-compatible BSON serialization with native type support          |
 | [CSV Codec](../schema/built-in-codecs/csv.md)                 | `zio-blocks-schema-csv`         | RFC 4180-compliant CSV serialization                                    |
 | [MessagePack Codec](../schema/built-in-codecs/messagepack.md) | `zio-blocks-schema-messagepack` | Compact binary serialization with optimized streaming                   |
+| [Protobuf Codec](../schema/built-in-codecs/protobuf.md)       | `zio-blocks-schema-protobuf`    | Protocol Buffers (proto3) serialization with `.proto` file generation   |
 | [Thrift Codec](../schema/built-in-codecs/thrift.md)           | `zio-blocks-schema-thrift`      | Apache Thrift binary serialization with TBinaryProtocol                 |
 | [TOON Codec](../schema/built-in-codecs/toon.md)               | `zio-blocks-schema-toon`        | Token-oriented notation 30–60% smaller than JSON, tuned for LLM prompts |
 | [XML Codec](../schema/built-in-codecs/xml.md)                 | `zio-blocks-schema-xml`         | Zero-dependency XML serialization with fluent navigation and patching   |

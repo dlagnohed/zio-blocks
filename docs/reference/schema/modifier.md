@@ -232,6 +232,27 @@ object Event {
 }
 ```
 
+`zio-blocks-schema-protobuf` reads `protobuf.field-id` on record fields and variant cases and uses it as their field number, in the bytes and in the generated `.proto` file; it ignores the key on types (see [Field Numbers](./built-in-codecs/protobuf.md#field-numbers)). To number a field without annotating the type, name the parent type and the field when deriving, here giving `name` the number 5:
+
+```scala mdoc:compile-only
+import zio.blocks.schema._
+import zio.blocks.schema.protobuf._
+import zio.blocks.typeid.TypeId
+
+case class Ticket(id: Long, name: String)
+
+object Ticket {
+  implicit val schema: Schema[Ticket] = Schema.derived
+}
+
+val codec = Schema[Ticket]
+  .deriving(ProtobufCodecDeriver)
+  .modifier(TypeId.of[Ticket], "name", Modifier.config("protobuf.field-id", "5"))
+  .derive
+```
+
+The optic form, `DerivationBuilder#modifier(optic, Modifier.config(...))`, attaches a `config` to the type at the end of the optic rather than to the field, so a codec that reads the key from fields, such as the Protobuf codec, does not see it there.
+
 The `config` modifier extends both `Term` and `Reflect`, making it usable on both fields and types. The Reflect Modifiers section below covers using `config` on types.
 
 ## Reflect Modifiers

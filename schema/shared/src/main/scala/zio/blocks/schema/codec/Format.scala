@@ -72,10 +72,10 @@ sealed trait Format {
 
 /**
  * A [[Format]] whose codecs, of type `TC`, decode from and encode into
- * `ByteBuffer`s. JSON, Avro, MessagePack, Thrift, TOON, XML and YAML are binary
- * formats; the text-based ones among them read and write UTF-8 bytes. Define a
- * new format as a singleton that extends it, with its MIME type and the deriver
- * of its codecs:
+ * `ByteBuffer`s. JSON, Avro, MessagePack, Protobuf, Thrift, TOON, XML and YAML
+ * are binary formats; the text-based ones among them read and write UTF-8
+ * bytes. Define a new format as a singleton that extends it, with its MIME type
+ * and the deriver of its codecs:
  *
  * {{{
  * import zio.blocks.schema.codec._
