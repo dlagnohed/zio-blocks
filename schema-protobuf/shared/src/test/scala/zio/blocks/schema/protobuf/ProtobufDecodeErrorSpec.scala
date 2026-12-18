@@ -121,7 +121,10 @@ object ProtobufDecodeErrorSpec extends SchemaBaseSpec {
     implicit val schema: Schema[Values] = Schema.derived
   }
 
-  /** A length-delimited field with the tag `tag` (hex) holding the UTF-8 bytes of `s`. */
+  /**
+   * A length-delimited field with the tag `tag` (hex) holding the UTF-8 bytes
+   * of `s`.
+   */
   private[this] def string(tag: String, s: String): String = {
     val bytes = s.getBytes(UTF_8)
     s"$tag ${toHex(varint(bytes.length))} ${toHex(bytes)}"
@@ -165,7 +168,11 @@ object ProtobufDecodeErrorSpec extends SchemaBaseSpec {
       test("a BigInt with more than 307 digits") {
         val digits = "31 " * 400
         decodeError[BigInt]("0a 90 03 " + digits, "Expected a BigInt with at most 307 digits, got 400", ".") &&
-        decodeError[Values]("22 b4 02 " + "31 " * 308, "Expected a BigInt with at most 307 digits, got 308", ".bigInt") &&
+        decodeError[Values](
+          "22 b4 02 " + "31 " * 308,
+          "Expected a BigInt with at most 307 digits, got 308",
+          ".bigInt"
+        ) &&
         decodes("0a b3 02 " + "31 " * 307, BigInt("1" * 307)) &&
         decodes("0a b4 02 2d " + "31 " * 307, BigInt("-" + "1" * 307))
       },
@@ -290,7 +297,9 @@ object ProtobufDecodeErrorSpec extends SchemaBaseSpec {
         passedThroughError[Values]("9a 01 0a 08 ff ff ff ff ff ff ff ff 7f", ".instant")(
           Instant.ofEpochSecond(Long.MaxValue, 0L)
         ) &&
-        passedThroughError[Instant]("0a 0a 08 ff ff ff ff ff ff ff ff 7f", ".")(Instant.ofEpochSecond(Long.MaxValue, 0L))
+        passedThroughError[Instant]("0a 0a 08 ff ff ff ff ff ff ff ff 7f", ".")(
+          Instant.ofEpochSecond(Long.MaxValue, 0L)
+        )
       },
       test("Duration") {
         passedThroughError[Values]("a2 01 10 08 ff ff ff ff ff ff ff ff 7f 10 80 94 eb dc 03", ".duration")(
@@ -306,7 +315,9 @@ object ProtobufDecodeErrorSpec extends SchemaBaseSpec {
       },
       test("the helper fails when the call does not fail") {
         val result =
-          passedThroughError[Values](string("0a", "xyz"), ".uuid")(UUID.fromString("00000000-0000-0000-0000-000000000001"))
+          passedThroughError[Values](string("0a", "xyz"), ".uuid")(
+            UUID.fromString("00000000-0000-0000-0000-000000000001")
+          )
         assertTrue(result.isFailure, thrownMessage(UUID.fromString("00000000-0000-0000-0000-000000000000")) == None)
       },
       test("an exception without a message is reported by its class name") {

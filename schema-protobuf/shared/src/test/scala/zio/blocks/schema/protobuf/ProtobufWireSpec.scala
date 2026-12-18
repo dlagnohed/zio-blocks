@@ -68,7 +68,10 @@ object ProtobufWireSpec extends SchemaBaseSpec {
     implicit val schema: Schema[Node] = Schema.derived
   }
 
-  /** `depth` nested `next` fields around `innermost`, the body of the deepest `Node`. */
+  /**
+   * `depth` nested `next` fields around `innermost`, the body of the deepest
+   * `Node`.
+   */
   private[this] def nestedNodes(depth: Int, innermost: Array[Byte]): Array[Byte] = {
     var body = innermost
     var idx  = 0

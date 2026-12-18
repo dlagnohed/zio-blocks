@@ -43,7 +43,10 @@ object ProtobufRecordSpec extends SchemaBaseSpec {
     implicit val schema: Schema[Renumbered] = Schema.derived
   }
 
-  case class Annotated(@Modifier.config("protobuf.field-id", "4") a: Int, @Modifier.config("protobuf.other", "9") b: Int)
+  case class Annotated(
+    @Modifier.config("protobuf.field-id", "4") a: Int,
+    @Modifier.config("protobuf.other", "9") b: Int
+  )
   object Annotated {
     implicit val schema: Schema[Annotated] = Schema.derived
   }
@@ -834,7 +837,10 @@ object ProtobufRecordSpec extends SchemaBaseSpec {
           List(Hue(Color.Red), Hue(Color.Blue))
         )
         val fields = recordCodec(codecOf[Newtypes]).messageDef.fields
-        roundTrip(value, "0a 02 08 01 12 00 1a 02 12 00 22 00 2a 02 10 02 32 01 01 3a 05 0a 01 61 10 01 40 01 4a 02 00 01") &&
+        roundTrip(
+          value,
+          "0a 02 08 01 12 00 1a 02 12 00 22 00 2a 02 10 02 32 01 01 3a 05 0a 01 61 10 01 40 01 4a 02 00 01"
+        ) &&
         assertTrue(
           fields.map(_.label) == IndexedSeq(
             FieldLabel.Singular,
@@ -950,7 +956,8 @@ object ProtobufRecordSpec extends SchemaBaseSpec {
         decodes(unknown.mkString(" ") + " 10 09", Sparse(0, 9, 0, 0, 0))
       },
       test("a message with more than 64 fields tracks every field") {
-        val value   = Wide(f01 = 1, f65 = 65, f68 = 68, f69 = "s", f70 = UUID.fromString("00000000-0000-0000-0000-000000000070"))
+        val value =
+          Wide(f01 = 1, f65 = 65, f68 = 68, f69 = "s", f70 = UUID.fromString("00000000-0000-0000-0000-000000000070"))
         val codec   = codecOf[Wide]
         val encoded = codec.encode(value)
         assertTrue(recordCodec(codec).table.slots.length == 70, toHex(encoded.takeRight(39).take(3)) == "b2 04 24") &&

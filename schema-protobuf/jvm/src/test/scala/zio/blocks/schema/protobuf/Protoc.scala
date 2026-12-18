@@ -26,18 +26,21 @@ import java.util.concurrent.{ConcurrentHashMap, TimeUnit}
 import scala.jdk.CollectionConverters._
 
 /**
- * Runs Google's protoc, which the build resolves for this machine, on
- * generated `.proto` texts and returns protobuf-java's descriptors of them.
- * Every failure is an `AssertionError` that says what went wrong. Results are
- * cached by text, and each compile has its own temporary directory, so tests
- * can call it in parallel (from `ZIO.attemptBlocking`).
+ * Runs Google's protoc, which the build resolves for this machine, on generated
+ * `.proto` texts and returns protobuf-java's descriptors of them. Every failure
+ * is an `AssertionError` that says what went wrong. Results are cached by text,
+ * and each compile has its own temporary directory, so tests can call it in
+ * parallel (from `ZIO.attemptBlocking`).
  */
 private[protobuf] object Protoc {
   private[this] val compiled = new ConcurrentHashMap[String, FileDescriptor]
 
   private[this] val wellKnownProtos = List("timestamp.proto", "duration.proto", "empty.proto")
 
-  /** Compiles `protoText` as `generated.proto` and returns protobuf-java's descriptor of it. */
+  /**
+   * Compiles `protoText` as `generated.proto` and returns protobuf-java's
+   * descriptor of it.
+   */
   def compile(protoText: String): FileDescriptor = {
     val cached = compiled.get(protoText)
     if (cached ne null) cached
@@ -48,7 +51,10 @@ private[protobuf] object Protoc {
     }
   }
 
-  /** The root message of `protoText`: the first message, as section 8.1 orders them. */
+  /**
+   * The root message of `protoText`: the first message, as section 8.1 orders
+   * them.
+   */
   def rootMessage(protoText: String): Descriptor = compile(protoText).getMessageTypes.get(0)
 
   private[this] def protocPath(): String = {
@@ -123,7 +129,10 @@ private[protobuf] object Protoc {
     } finally delete(dir)
   }
 
-  /** `text` with a line number before each line, as protoc's `src/generated.proto:LINE:COL` counts them. */
+  /**
+   * `text` with a line number before each line, as protoc's
+   * `src/generated.proto:LINE:COL` counts them.
+   */
   private[this] def numbered(text: String): String =
     text.linesIterator.zipWithIndex.map { case (line, idx) =>
       val number = f"${idx + 1}%4d |"

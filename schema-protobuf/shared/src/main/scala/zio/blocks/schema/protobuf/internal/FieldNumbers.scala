@@ -122,8 +122,8 @@ private[protobuf] object FieldNumbers {
    * flattened depth-first (5.1, 5.2). First every intermediate case, a nested
    * enumeration, is checked to carry no key. Then each leaf's key is parsed in
    * order, any `Int`, defaulting to the leaf's position; then duplicates are
-   * checked, and the enum needs a leaf numbered 0, as proto3 does. Messages name
-   * the cases with the outer enum, `typeId`.
+   * checked, and the enum needs a leaf numbered 0, as proto3 does. Messages
+   * name the cases with the outer enum, `typeId`.
    */
   def enumLeafNumbers[F[_, _]](
     typeId: TypeId[?],
@@ -165,8 +165,8 @@ private[protobuf] object FieldNumbers {
     }
 
   /**
-   * The numbers of a record's fields (5.1): the first `protobuf.field-id` in the
-   * field term's modifiers, else the position + 1. Each key is parsed and
+   * The numbers of a record's fields (5.1): the first `protobuf.field-id` in
+   * the field term's modifiers, else the position + 1. Each key is parsed and
    * range-checked in declaration order, then duplicates are checked (5.2).
    */
   def recordFieldNumbers[F[_, _], S](typeId: TypeId[?], fields: IndexedSeq[Term[F, S, ?]]): Array[Int] = {

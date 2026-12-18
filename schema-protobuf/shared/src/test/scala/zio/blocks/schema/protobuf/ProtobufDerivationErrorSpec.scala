@@ -134,78 +134,93 @@ object ProtobufDerivationErrorSpec extends SchemaBaseSpec {
 
   sealed trait CaseNotAnInteger
   object CaseNotAnInteger {
-    @Modifier.config("protobuf.field-id", "abc") case class Email(address: String) extends CaseNotAnInteger
-    case class Phone(number: String)                                               extends CaseNotAnInteger
+    @Modifier.config("protobuf.field-id", "abc")
+    case class Email(address: String) extends CaseNotAnInteger
+    case class Phone(number: String)  extends CaseNotAnInteger
 
     implicit val schema: Schema[CaseNotAnInteger] = Schema.derived
   }
 
   sealed trait CaseZero
   object CaseZero {
-    @Modifier.config("protobuf.field-id", "0") case class Email(address: String) extends CaseZero
+    @Modifier.config("protobuf.field-id", "0")
+    case class Email(address: String) extends CaseZero
 
     implicit val schema: Schema[CaseZero] = Schema.derived
   }
 
   sealed trait CaseTooLarge
   object CaseTooLarge {
-    @Modifier.config("protobuf.field-id", "536870912") case class Email(address: String) extends CaseTooLarge
+    @Modifier.config("protobuf.field-id", "536870912")
+    case class Email(address: String) extends CaseTooLarge
 
     implicit val schema: Schema[CaseTooLarge] = Schema.derived
   }
 
   sealed trait CaseReserved
   object CaseReserved {
-    @Modifier.config("protobuf.field-id", "19500") case class Email(address: String) extends CaseReserved
+    @Modifier.config("protobuf.field-id", "19500")
+    case class Email(address: String) extends CaseReserved
 
     implicit val schema: Schema[CaseReserved] = Schema.derived
   }
 
   sealed trait CaseDuplicate
   object CaseDuplicate {
-    case class A(x: Int)                                           extends CaseDuplicate
-    @Modifier.config("protobuf.field-id", "1") case class B(y: Int) extends CaseDuplicate
+    case class A(x: Int) extends CaseDuplicate
+    @Modifier.config("protobuf.field-id", "1")
+    case class B(y: Int) extends CaseDuplicate
 
     implicit val schema: Schema[CaseDuplicate] = Schema.derived
   }
 
   sealed trait CaseParseBeforeDuplicates
   object CaseParseBeforeDuplicates {
-    case class A(x: Int)                                             extends CaseParseBeforeDuplicates
-    @Modifier.config("protobuf.field-id", "1") case class B(y: Int)   extends CaseParseBeforeDuplicates
-    @Modifier.config("protobuf.field-id", "abc") case class C(z: Int) extends CaseParseBeforeDuplicates
+    case class A(x: Int) extends CaseParseBeforeDuplicates
+    @Modifier.config("protobuf.field-id", "1")
+    case class B(y: Int) extends CaseParseBeforeDuplicates
+    @Modifier.config("protobuf.field-id", "abc")
+    case class C(z: Int) extends CaseParseBeforeDuplicates
 
     implicit val schema: Schema[CaseParseBeforeDuplicates] = Schema.derived
   }
 
   sealed trait CaseInOrder
   object CaseInOrder {
-    @Modifier.config("protobuf.field-id", "0") case class A(x: Int)   extends CaseInOrder
-    @Modifier.config("protobuf.field-id", "abc") case class B(y: Int) extends CaseInOrder
+    @Modifier.config("protobuf.field-id", "0")
+    case class A(x: Int) extends CaseInOrder
+    @Modifier.config("protobuf.field-id", "abc")
+    case class B(y: Int) extends CaseInOrder
 
     implicit val schema: Schema[CaseInOrder] = Schema.derived
   }
 
   enum EnumNotAnInteger derives Schema {
-    @Modifier.config("protobuf.field-id", "abc") case Red
+    @Modifier.config("protobuf.field-id", "abc")
+    case Red
     case Blue
   }
 
   enum EnumDuplicate derives Schema {
-    @Modifier.config("protobuf.field-id", "2") case Red
+    @Modifier.config("protobuf.field-id", "2")
+    case Red
     case Green
     case Blue
   }
 
   enum EnumWithoutZero derives Schema {
-    @Modifier.config("protobuf.field-id", "1") case Active
-    @Modifier.config("protobuf.field-id", "2") case Inactive
+    @Modifier.config("protobuf.field-id", "1")
+    case Active
+    @Modifier.config("protobuf.field-id", "2")
+    case Inactive
   }
 
   enum EnumParseBeforeDuplicates derives Schema {
     case Red
-    @Modifier.config("protobuf.field-id", "0") case Green
-    @Modifier.config("protobuf.field-id", "abc") case Blue
+    @Modifier.config("protobuf.field-id", "0")
+    case Green
+    @Modifier.config("protobuf.field-id", "abc")
+    case Blue
   }
 
   sealed trait NoCases
@@ -226,38 +241,42 @@ object ProtobufDerivationErrorSpec extends SchemaBaseSpec {
 
   sealed trait EnumIntermediate
   object EnumIntermediate {
-    @Modifier.config("protobuf.field-id", "3") sealed trait Warm extends EnumIntermediate
-    case object Red                                               extends Warm
-    case object Blue                                              extends EnumIntermediate
+    @Modifier.config("protobuf.field-id", "3")
+    sealed trait Warm extends EnumIntermediate
+    case object Red   extends Warm
+    case object Blue  extends EnumIntermediate
 
     implicit val schema: Schema[EnumIntermediate] = Schema.derived
   }
 
   sealed trait EnumNested
   object EnumNested {
-    sealed trait Warm    extends EnumNested
-    case object Red      extends Warm
-    case object Orange   extends Warm
-    case object Blue     extends EnumNested
+    sealed trait Warm  extends EnumNested
+    case object Red    extends Warm
+    case object Orange extends Warm
+    case object Blue   extends EnumNested
 
     implicit val schema: Schema[EnumNested] = Schema.derived
   }
 
   sealed trait EnumNestedLeaf
   object EnumNestedLeaf {
-    sealed trait Warm                                                extends EnumNestedLeaf
-    case object Red                                                  extends Warm
-    @Modifier.config("protobuf.field-id", "abc") case object Orange extends Warm
-    case object Blue                                                 extends EnumNestedLeaf
+    sealed trait Warm extends EnumNestedLeaf
+    case object Red   extends Warm
+    @Modifier.config("protobuf.field-id", "abc")
+    case object Orange extends Warm
+    case object Blue   extends EnumNestedLeaf
 
     implicit val schema: Schema[EnumNestedLeaf] = Schema.derived
   }
 
   sealed trait EnumIntermediatesFirst
   object EnumIntermediatesFirst {
-    @Modifier.config("protobuf.field-id", "abc") case object Red extends EnumIntermediatesFirst
-    @Modifier.config("protobuf.field-id", "3") sealed trait Warm  extends EnumIntermediatesFirst
-    case object Orange                                            extends Warm
+    @Modifier.config("protobuf.field-id", "abc")
+    case object Red extends EnumIntermediatesFirst
+    @Modifier.config("protobuf.field-id", "3")
+    sealed trait Warm  extends EnumIntermediatesFirst
+    case object Orange extends Warm
 
     implicit val schema: Schema[EnumIntermediatesFirst] = Schema.derived
   }
@@ -272,32 +291,43 @@ object ProtobufDerivationErrorSpec extends SchemaBaseSpec {
   // symbol of a singleton enum case is the enum class), and the term comes first (5.1). So a key on
   // the enum type numbers both cases 3. When the macro is fixed, this test fails, and the warning on
   // the docs page goes with it.
-  @Modifier.config("protobuf.field-id", "3") enum Shade derives Schema {
+  @Modifier.config("protobuf.field-id", "3")
+  enum Shade derives Schema {
     case Light
     case Dark
   }
 
-  /** Deriving `schema` with `ProtobufFormat` throws an `IllegalArgumentException` with exactly `message`. */
+  /**
+   * Deriving `schema` with `ProtobufFormat` throws an
+   * `IllegalArgumentException` with exactly `message`.
+   */
   private[this] def fails[A](message: String)(implicit schema: Schema[A]): ZIO[Any, Nothing, TestResult] =
     failsWith(ProtobufCodecDeriver, message)
 
-  /** Deriving `schema` with `deriver` throws an `IllegalArgumentException` with exactly `message`. */
+  /**
+   * Deriving `schema` with `deriver` throws an `IllegalArgumentException` with
+   * exactly `message`.
+   */
   private[this] def failsWith[A](deriver: Deriver[ProtobufCodec], message: String)(implicit
     schema: Schema[A]
   ): ZIO[Any, Nothing, TestResult] =
-    ZIO.attempt(schema.derive(deriver)).flip.orDieWith(_ => new AssertionError("derivation did not fail")).map {
-      error => assertTrue(error.isInstanceOf[IllegalArgumentException], error.getMessage == message)
+    ZIO.attempt(schema.derive(deriver)).flip.orDieWith(_ => new AssertionError("derivation did not fail")).map { error =>
+      assertTrue(error.isInstanceOf[IllegalArgumentException], error.getMessage == message)
     }
 
   def spec: Spec[TestEnvironment, Any] = suite("ProtobufDerivationErrorSpec")(
     suite("field numbers")(
       test("a value that is not an integer") {
         for {
-          letters  <- fails[NotAnInteger](s"""Invalid protobuf.field-id "abc" on field id of $Owner.NotAnInteger: expected an integer""")
-          decimal  <- fails[Decimal](s"""Invalid protobuf.field-id "5.0" on field id of $Owner.Decimal: expected an integer""")
-          overflow <- fails[Overflow](
-                        s"""Invalid protobuf.field-id "2147483648" on field id of $Owner.Overflow: expected an integer"""
-                      )
+          letters <- fails[NotAnInteger](
+                       s"""Invalid protobuf.field-id "abc" on field id of $Owner.NotAnInteger: expected an integer"""
+                     )
+          decimal <-
+            fails[Decimal](s"""Invalid protobuf.field-id "5.0" on field id of $Owner.Decimal: expected an integer""")
+          overflow <-
+            fails[Overflow](
+              s"""Invalid protobuf.field-id "2147483648" on field id of $Owner.Overflow: expected an integer"""
+            )
         } yield letters && decimal && overflow
       },
       test("a number out of range") {
@@ -327,19 +357,22 @@ object ProtobufDerivationErrorSpec extends SchemaBaseSpec {
       },
       test("every key is parsed and range-checked before duplicates are checked") {
         for {
-          parse <- fails[ParseBeforeDuplicates](
-                     s"""Invalid protobuf.field-id "abc" on field c of $Owner.ParseBeforeDuplicates: expected an integer"""
-                   )
-          range <- fails[RangeBeforeDuplicates](
-                     s"protobuf.field-id 19000 on field c of $Owner.RangeBeforeDuplicates is in the range 19000 to 19999, which Protobuf reserves"
-                   )
+          parse <-
+            fails[ParseBeforeDuplicates](
+              s"""Invalid protobuf.field-id "abc" on field c of $Owner.ParseBeforeDuplicates: expected an integer"""
+            )
+          range <-
+            fails[RangeBeforeDuplicates](
+              s"protobuf.field-id 19000 on field c of $Owner.RangeBeforeDuplicates is in the range 19000 to 19999, which Protobuf reserves"
+            )
         } yield parse && range
       },
       test("fields are checked in declaration order, each parsed and then range-checked") {
         for {
-          range <- fails[RangeInOrder](
-                     s"protobuf.field-id 0 on field a of $Owner.RangeInOrder is out of range: message field numbers go from 1 to 536870911"
-                   )
+          range <-
+            fails[RangeInOrder](
+              s"protobuf.field-id 0 on field a of $Owner.RangeInOrder is out of range: message field numbers go from 1 to 536870911"
+            )
           parse <- fails[ParseInOrder](
                      s"""Invalid protobuf.field-id "abc" on field a of $Owner.ParseInOrder: expected an integer"""
                    )
@@ -383,12 +416,14 @@ object ProtobufDerivationErrorSpec extends SchemaBaseSpec {
       },
       test("every key is parsed and range-checked in declaration order before duplicates are checked") {
         for {
-          parse <- fails[CaseParseBeforeDuplicates](
-                     s"""Invalid protobuf.field-id "abc" on case C of $Owner.CaseParseBeforeDuplicates: expected an integer"""
-                   )
-          order <- fails[CaseInOrder](
-                     s"protobuf.field-id 0 on case A of $Owner.CaseInOrder is out of range: message field numbers go from 1 to 536870911"
-                   )
+          parse <-
+            fails[CaseParseBeforeDuplicates](
+              s"""Invalid protobuf.field-id "abc" on case C of $Owner.CaseParseBeforeDuplicates: expected an integer"""
+            )
+          order <-
+            fails[CaseInOrder](
+              s"protobuf.field-id 0 on case A of $Owner.CaseInOrder is out of range: message field numbers go from 1 to 536870911"
+            )
         } yield parse && order
       },
       test("a derivation override of a case term is checked like an annotation") {
@@ -422,9 +457,10 @@ object ProtobufDerivationErrorSpec extends SchemaBaseSpec {
         for {
           annotated <- fails[EnumIntermediate](message(s"$Owner.EnumIntermediate"))
           term      <- failsWith[EnumNested](
-                         ProtobufCodecDeriver.withModifier(TypeId.of[EnumNested], "Warm", Modifier.config("protobuf.field-id", "1")),
-                         message(s"$Owner.EnumNested")
-                       )
+                    ProtobufCodecDeriver
+                      .withModifier(TypeId.of[EnumNested], "Warm", Modifier.config("protobuf.field-id", "1")),
+                    message(s"$Owner.EnumNested")
+                  )
         } yield annotated && term
       },
       test("a leaf of a nested enumeration is named with the outer enum") {
@@ -434,12 +470,14 @@ object ProtobufDerivationErrorSpec extends SchemaBaseSpec {
       },
       test("intermediate cases are checked before the leaves, and every leaf is parsed before duplicates") {
         for {
-          intermediate <- fails[EnumIntermediatesFirst](
-                            s"protobuf.field-id on case Warm of enum $Owner.EnumIntermediatesFirst is not allowed: Warm is a nested enumeration, so number its cases instead"
-                          )
-          parse <- fails[EnumParseBeforeDuplicates](
-                     s"""Invalid protobuf.field-id "abc" on case Blue of enum $Owner.EnumParseBeforeDuplicates: expected an integer"""
-                   )
+          intermediate <-
+            fails[EnumIntermediatesFirst](
+              s"protobuf.field-id on case Warm of enum $Owner.EnumIntermediatesFirst is not allowed: Warm is a nested enumeration, so number its cases instead"
+            )
+          parse <-
+            fails[EnumParseBeforeDuplicates](
+              s"""Invalid protobuf.field-id "abc" on case Blue of enum $Owner.EnumParseBeforeDuplicates: expected an integer"""
+            )
         } yield intermediate && parse
       },
       test("a key on a Scala 3 enum type numbers every singleton case alike, so two cases collide") {
@@ -448,8 +486,8 @@ object ProtobufDerivationErrorSpec extends SchemaBaseSpec {
     ),
     suite("built-in variants")(
       test("Option, Maybe and Either cases ignore the key") {
-        val bad   = Modifier.config("protobuf.field-id", "abc")
-        val maybe = Schema[Maybe[Int]].reflect.typeId
+        val bad    = Modifier.config("protobuf.field-id", "abc")
+        val maybe  = Schema[Maybe[Int]].reflect.typeId
         val option = Schema[Option[Int]].derive(
           ProtobufCodecDeriver
             .withModifier(Schema[Option[Int]].reflect.typeId, "None", bad)

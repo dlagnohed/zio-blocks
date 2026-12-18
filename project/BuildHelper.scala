@@ -23,13 +23,17 @@ object BuildHelper {
   val MavenCentralFallback = "https://repo.maven.apache.org/maven2/"
 
   /**
-   * The protobuf release whose `protobuf-java` jar and `protoc` binary the `schema-protobuf` JVM
-   * tests use. Both come from the same release, so they move together. When bumping it, check the
-   * classifiers in `ProtocClassifiers` on Maven Central.
+   * The protobuf release whose `protobuf-java` jar and `protoc` binary the
+   * `schema-protobuf` JVM tests use. Both come from the same release, so they
+   * move together. When bumping it, check the classifiers in
+   * `ProtocClassifiers` on Maven Central.
    */
   val ProtobufVersion: String = "4.37.0"
 
-  /** The classifiers Maven Central has a `com.google.protobuf:protoc` binary for, at `ProtobufVersion`. */
+  /**
+   * The classifiers Maven Central has a `com.google.protobuf:protoc` binary
+   * for, at `ProtobufVersion`.
+   */
   val ProtocClassifiers: Set[String] = Set(
     "linux-x86_64",
     "linux-aarch_64",
@@ -43,8 +47,9 @@ object BuildHelper {
   )
 
   /**
-   * The protoc classifier of a machine (`os.name`, `os.arch`), named as os-maven-plugin names it
-   * (`linux-x86_64`, `osx-aarch_64`), or `None` where Maven Central has no protoc binary for it.
+   * The protoc classifier of a machine (`os.name`, `os.arch`), named as
+   * os-maven-plugin names it (`linux-x86_64`, `osx-aarch_64`), or `None` where
+   * Maven Central has no protoc binary for it.
    */
   def protocClassifier(osName: String, osArch: String): Option[String] = {
     val os = osName.toLowerCase(java.util.Locale.ROOT) match {

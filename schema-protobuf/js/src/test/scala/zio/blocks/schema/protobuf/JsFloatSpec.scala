@@ -23,25 +23,25 @@ import zio.blocks.schema.protobuf.ProtobufTestUtils._
 import zio.test._
 
 /**
- * What Scala.js does with NaN payloads (design 4.2), as measured with
- * Scala.js 1.23.0 on Node 26.15.0 and 24.12.0 and this module's test linker,
- * which runs without the optimizer. The JVM keeps every bit everywhere
+ * What Scala.js does with NaN payloads (design 4.2), as measured with Scala.js
+ * 1.23.0 on Node 26.15.0 and 24.12.0 and this module's test linker, which runs
+ * without the optimizer. The JVM keeps every bit everywhere
  * (`JvmGoldenVectorsSpec`).
  *
- *   - The codec keeps the payload of a NaN in every position that
- *     `NanPayloads` lists, when it decodes and when it encodes.
- *   - A `Float` lives in a JS number, and the conversion sets the quiet bit,
- *     so the signaling NaN `0x7f800001` comes back as `0x7fc00001`. A `Double`
+ *   - The codec keeps the payload of a NaN in every position that `NanPayloads`
+ *     lists, when it decodes and when it encodes.
+ *   - A `Float` lives in a JS number, and the conversion sets the quiet bit, so
+ *     the signaling NaN `0x7f800001` comes back as `0x7fc00001`. A `Double`
  *     keeps every bit.
  *   - Outside the codec, V8 sets the quiet bit of a signaling NaN that it
  *     stores in a JavaScript array of numbers, which Scala.js creates for the
  *     arguments of `Array(x)`, `Vector(x)` and `Chunk(x)`.
  *
- * ECMAScript lets an engine write any NaN encoding into a typed array, so
- * other engines may differ. The Scala.js optimizer also folds a constant such
- * as `intBitsToFloat(0x7fc00001)` to the literal `NaN` at link time, which is
- * why `floatOf` and `doubleOf` are `@noinline`. If this spec fails after an
- * upgrade of Scala.js, Node or schema, the docs page must change with it.
+ * ECMAScript lets an engine write any NaN encoding into a typed array, so other
+ * engines may differ. The Scala.js optimizer also folds a constant such as
+ * `intBitsToFloat(0x7fc00001)` to the literal `NaN` at link time, which is why
+ * `floatOf` and `doubleOf` are `@noinline`. If this spec fails after an upgrade
+ * of Scala.js, Node or schema, the docs page must change with it.
  */
 object JsFloatSpec extends SchemaBaseSpec {
 
@@ -51,7 +51,10 @@ object JsFloatSpec extends SchemaBaseSpec {
   /** The `Double` with the raw bits `bits`, built at run time. */
   @noinline private[this] def doubleOf(bits: Long): Double = java.lang.Double.longBitsToDouble(bits)
 
-  /** What Scala.js keeps of the `Float` NaN `bits`: its payload, with the quiet bit set. */
+  /**
+   * What Scala.js keeps of the `Float` NaN `bits`: its payload, with the quiet
+   * bit set.
+   */
   private[this] def keptFloat(bits: Int): Int = bits | 0x00400000
 
   private[this] def floatPosition[A](position: FloatPosition[A]): Spec[Any, Nothing] =
@@ -84,7 +87,9 @@ object JsFloatSpec extends SchemaBaseSpec {
         decoded.map(value => toHex(codec.encode(value))) == Right("0d 01 00 c0 7f")
       )
     },
-    test("decoding the Double root 09 01 00 00 00 00 00 f8 7f keeps the payload, and re-encoding writes the same bytes") {
+    test(
+      "decoding the Double root 09 01 00 00 00 00 00 f8 7f keeps the payload, and re-encoding writes the same bytes"
+    ) {
       val codec   = codecOf[Double]
       val decoded = codec.decode(fromHex("09 01 00 00 00 00 00 f8 7f"))
       assertTrue(
@@ -92,7 +97,9 @@ object JsFloatSpec extends SchemaBaseSpec {
         decoded.map(value => toHex(codec.encode(value))) == Right("09 01 00 00 00 00 00 f8 7f")
       )
     },
-    test("the signaling Float root 0d 01 00 80 7f becomes quiet: it decodes to 0x7fc00001 and re-encodes as 0d 01 00 c0 7f") {
+    test(
+      "the signaling Float root 0d 01 00 80 7f becomes quiet: it decodes to 0x7fc00001 and re-encodes as 0d 01 00 c0 7f"
+    ) {
       val codec   = codecOf[Float]
       val decoded = codec.decode(fromHex("0d 01 00 80 7f"))
       assertTrue(

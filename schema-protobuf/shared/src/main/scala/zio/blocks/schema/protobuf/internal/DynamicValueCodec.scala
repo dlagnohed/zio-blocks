@@ -52,10 +52,16 @@ import scala.annotation.switch
  */
 private[protobuf] object DynamicValueCodec {
 
-  /** The id of `DynamicValue`, the key of the family's root message and the name in its "No case" error. */
+  /**
+   * The id of `DynamicValue`, the key of the family's root message and the name
+   * in its "No case" error.
+   */
   val typeId: TypeId[DynamicValue] = TypeId.of[DynamicValue]
 
-  /** The owner of the ids that key the six messages besides `DynamicValue`, which no Scala type stands for. */
+  /**
+   * The owner of the ids that key the six messages besides `DynamicValue`,
+   * which no Scala type stands for.
+   */
   private[this] val familyOwner: Owner = Owner.fromPackagePath("zio.blocks.schema.protobuf.internal")
 
   // The registers of a `DynamicValue` message. Only the register of the member that was set last is read (9.3), so
@@ -70,10 +76,16 @@ private[protobuf] object DynamicValueCodec {
   private[this] val ValueRegisters: RegisterOffset.RegisterOffset =
     RegisterOffset(longs = 1, ints = 1, shorts = 1, bytes = 1, objects = 1)
 
-  /** The object slot of the second field of a `DynamicField`, `DynamicVariant` or `DynamicEntry`. */
+  /**
+   * The object slot of the second field of a `DynamicField`, `DynamicVariant`
+   * or `DynamicEntry`.
+   */
   private[this] val SecondObject: RegisterOffset.RegisterOffset = RegisterOffset(objects = 1)
 
-  /** The names of the 35 members of the `oneof`, by case index: the member number minus 1. */
+  /**
+   * The names of the 35 members of the `oneof`, by case index: the member
+   * number minus 1.
+   */
   private[this] val memberNames: Array[String] = Array(
     "unit_value",
     "boolean_value",
@@ -112,7 +124,10 @@ private[protobuf] object DynamicValueCodec {
     "null_value"
   )
 
-  /** The codecs of the 30 primitive members, by case index, which is `PrimitiveValue#typeIndex`. */
+  /**
+   * The codecs of the 30 primitive members, by case index, which is
+   * `PrimitiveValue#typeIndex`.
+   */
   private[this] val primitiveCodecs: Array[ProtobufCodec[?]] = Array(
     WellKnownCodecs.empty,
     ScalarCodecs.boolean,
@@ -175,15 +190,24 @@ private[protobuf] object DynamicValueCodec {
     new FieldSlot(index + 1, memberNames(index), null, index, offset, typeTag, true, FieldSlot.NoDefault)
   }
 
-  /** The slot of a field of the other six messages, which holds a reference in the object slot `offset`. */
+  /**
+   * The slot of a field of the other six messages, which holds a reference in
+   * the object slot `offset`.
+   */
   private[this] def fieldSlot(number: Int, name: String, offset: RegisterOffset.RegisterOffset): FieldSlot =
     new FieldSlot(number, name, null, -1, offset, 0, false, FieldSlot.NoDefault)
 
-  /** The definition of one of the six messages besides `DynamicValue`: a plain message named `name`. */
+  /**
+   * The definition of one of the six messages besides `DynamicValue`: a plain
+   * message named `name`.
+   */
   private[this] def familyDef(name: String): MessageDef =
     new MessageDef(DefKey(TypeId.nominal[Any](name, familyOwner), DefRole.Type), MessageKind.Record, name)
 
-  /** `DynamicValue`, a `oneof` message keyed by the id of `DynamicValue`, whose members are its `oneofMembers`. */
+  /**
+   * `DynamicValue`, a `oneof` message keyed by the id of `DynamicValue`, whose
+   * members are its `oneofMembers`.
+   */
   val valueDef: MessageDef = new MessageDef(DefKey(typeId, DefRole.Type), MessageKind.Oneof, "DynamicValue")
 
   val recordDef: MessageDef   = familyDef("DynamicRecord")
@@ -193,11 +217,11 @@ private[protobuf] object DynamicValueCodec {
   val mapDef: MessageDef      = familyDef("DynamicMap")
   val entryDef: MessageDef    = familyDef("DynamicEntry")
 
-  private[this] val valueTable    = new SlotTable(Array.tabulate(memberNames.length)(memberSlot))
-  private[this] val recordTable   = new SlotTable(Array(fieldSlot(1, "fields", ObjectOffset)))
-  private[this] val fieldTable    =
+  private[this] val valueTable  = new SlotTable(Array.tabulate(memberNames.length)(memberSlot))
+  private[this] val recordTable = new SlotTable(Array(fieldSlot(1, "fields", ObjectOffset)))
+  private[this] val fieldTable  =
     new SlotTable(Array(fieldSlot(1, "name", ObjectOffset), fieldSlot(2, "value", SecondObject)))
-  private[this] val variantTable  =
+  private[this] val variantTable =
     new SlotTable(Array(fieldSlot(1, "case_name", ObjectOffset), fieldSlot(2, "value", SecondObject)))
   private[this] val sequenceTable = new SlotTable(Array(fieldSlot(1, "elements", ObjectOffset)))
   private[this] val mapTable      = new SlotTable(Array(fieldSlot(1, "entries", ObjectOffset)))
@@ -255,7 +279,10 @@ private[protobuf] object DynamicValueCodec {
     valueMessage
   }
 
-  /** The descriptors of the slots of `table`, whose names are the field names of 4.10 as they are. */
+  /**
+   * The descriptors of the slots of `table`, whose names are the field names of
+   * 4.10 as they are.
+   */
   private[this] def fieldDefs(table: SlotTable): IndexedSeq[FieldDef] =
     table.slots.toIndexedSeq.map(slot => FieldDef(slot.name, slot.number, slot.codec.fieldLabel, slot.codec.descriptor))
 
@@ -282,36 +309,36 @@ private[protobuf] object DynamicValueCodec {
     override def decodesEmpty: Boolean = false
 
     protected def finish(regs: Registers, setCase: Int): DynamicValue = (setCase: @switch) match {
-      case 0  => DynamicValue.unit
-      case 1  => primitive(new PrimitiveValue.Boolean(regs.getBoolean(ByteOffset)))
-      case 2  => primitive(new PrimitiveValue.Byte(regs.getByte(ByteOffset)))
-      case 3  => primitive(new PrimitiveValue.Short(regs.getShort(ShortOffset)))
-      case 4  => primitive(new PrimitiveValue.Int(regs.getInt(IntOffset)))
-      case 5  => primitive(new PrimitiveValue.Long(regs.getLong(LongOffset)))
-      case 6  => primitive(new PrimitiveValue.Float(regs.getFloat(IntOffset)))
-      case 7  => primitive(new PrimitiveValue.Double(regs.getDouble(LongOffset)))
-      case 8  => primitive(new PrimitiveValue.Char(regs.getChar(ShortOffset)))
-      case 9  => primitive(new PrimitiveValue.String(reference(regs).asInstanceOf[String]))
-      case 10 => primitive(new PrimitiveValue.BigInt(reference(regs).asInstanceOf[BigInt]))
-      case 11 => primitive(new PrimitiveValue.BigDecimal(reference(regs).asInstanceOf[BigDecimal]))
-      case 12 => primitive(new PrimitiveValue.DayOfWeek(reference(regs).asInstanceOf[java.time.DayOfWeek]))
-      case 13 => primitive(new PrimitiveValue.Duration(reference(regs).asInstanceOf[java.time.Duration]))
-      case 14 => primitive(new PrimitiveValue.Instant(reference(regs).asInstanceOf[java.time.Instant]))
-      case 15 => primitive(new PrimitiveValue.LocalDate(reference(regs).asInstanceOf[java.time.LocalDate]))
-      case 16 => primitive(new PrimitiveValue.LocalDateTime(reference(regs).asInstanceOf[java.time.LocalDateTime]))
-      case 17 => primitive(new PrimitiveValue.LocalTime(reference(regs).asInstanceOf[java.time.LocalTime]))
-      case 18 => primitive(new PrimitiveValue.Month(reference(regs).asInstanceOf[java.time.Month]))
-      case 19 => primitive(new PrimitiveValue.MonthDay(reference(regs).asInstanceOf[java.time.MonthDay]))
-      case 20 => primitive(new PrimitiveValue.OffsetDateTime(reference(regs).asInstanceOf[java.time.OffsetDateTime]))
-      case 21 => primitive(new PrimitiveValue.OffsetTime(reference(regs).asInstanceOf[java.time.OffsetTime]))
-      case 22 => primitive(new PrimitiveValue.Period(reference(regs).asInstanceOf[java.time.Period]))
-      case 23 => primitive(new PrimitiveValue.Year(reference(regs).asInstanceOf[java.time.Year]))
-      case 24 => primitive(new PrimitiveValue.YearMonth(reference(regs).asInstanceOf[java.time.YearMonth]))
-      case 25 => primitive(new PrimitiveValue.ZoneId(reference(regs).asInstanceOf[java.time.ZoneId]))
-      case 26 => primitive(new PrimitiveValue.ZoneOffset(reference(regs).asInstanceOf[java.time.ZoneOffset]))
-      case 27 => primitive(new PrimitiveValue.ZonedDateTime(reference(regs).asInstanceOf[java.time.ZonedDateTime]))
-      case 28 => primitive(new PrimitiveValue.Currency(reference(regs).asInstanceOf[java.util.Currency]))
-      case 29 => primitive(new PrimitiveValue.UUID(reference(regs).asInstanceOf[java.util.UUID]))
+      case 0                 => DynamicValue.unit
+      case 1                 => primitive(new PrimitiveValue.Boolean(regs.getBoolean(ByteOffset)))
+      case 2                 => primitive(new PrimitiveValue.Byte(regs.getByte(ByteOffset)))
+      case 3                 => primitive(new PrimitiveValue.Short(regs.getShort(ShortOffset)))
+      case 4                 => primitive(new PrimitiveValue.Int(regs.getInt(IntOffset)))
+      case 5                 => primitive(new PrimitiveValue.Long(regs.getLong(LongOffset)))
+      case 6                 => primitive(new PrimitiveValue.Float(regs.getFloat(IntOffset)))
+      case 7                 => primitive(new PrimitiveValue.Double(regs.getDouble(LongOffset)))
+      case 8                 => primitive(new PrimitiveValue.Char(regs.getChar(ShortOffset)))
+      case 9                 => primitive(new PrimitiveValue.String(reference(regs).asInstanceOf[String]))
+      case 10                => primitive(new PrimitiveValue.BigInt(reference(regs).asInstanceOf[BigInt]))
+      case 11                => primitive(new PrimitiveValue.BigDecimal(reference(regs).asInstanceOf[BigDecimal]))
+      case 12                => primitive(new PrimitiveValue.DayOfWeek(reference(regs).asInstanceOf[java.time.DayOfWeek]))
+      case 13                => primitive(new PrimitiveValue.Duration(reference(regs).asInstanceOf[java.time.Duration]))
+      case 14                => primitive(new PrimitiveValue.Instant(reference(regs).asInstanceOf[java.time.Instant]))
+      case 15                => primitive(new PrimitiveValue.LocalDate(reference(regs).asInstanceOf[java.time.LocalDate]))
+      case 16                => primitive(new PrimitiveValue.LocalDateTime(reference(regs).asInstanceOf[java.time.LocalDateTime]))
+      case 17                => primitive(new PrimitiveValue.LocalTime(reference(regs).asInstanceOf[java.time.LocalTime]))
+      case 18                => primitive(new PrimitiveValue.Month(reference(regs).asInstanceOf[java.time.Month]))
+      case 19                => primitive(new PrimitiveValue.MonthDay(reference(regs).asInstanceOf[java.time.MonthDay]))
+      case 20                => primitive(new PrimitiveValue.OffsetDateTime(reference(regs).asInstanceOf[java.time.OffsetDateTime]))
+      case 21                => primitive(new PrimitiveValue.OffsetTime(reference(regs).asInstanceOf[java.time.OffsetTime]))
+      case 22                => primitive(new PrimitiveValue.Period(reference(regs).asInstanceOf[java.time.Period]))
+      case 23                => primitive(new PrimitiveValue.Year(reference(regs).asInstanceOf[java.time.Year]))
+      case 24                => primitive(new PrimitiveValue.YearMonth(reference(regs).asInstanceOf[java.time.YearMonth]))
+      case 25                => primitive(new PrimitiveValue.ZoneId(reference(regs).asInstanceOf[java.time.ZoneId]))
+      case 26                => primitive(new PrimitiveValue.ZoneOffset(reference(regs).asInstanceOf[java.time.ZoneOffset]))
+      case 27                => primitive(new PrimitiveValue.ZonedDateTime(reference(regs).asInstanceOf[java.time.ZonedDateTime]))
+      case 28                => primitive(new PrimitiveValue.Currency(reference(regs).asInstanceOf[java.util.Currency]))
+      case 29                => primitive(new PrimitiveValue.UUID(reference(regs).asInstanceOf[java.util.UUID]))
       case 30 | 31 | 32 | 33 => reference(regs).asInstanceOf[DynamicValue]
       case 34                => DynamicValue.Null
       case _                 => ProtobufReader.error(noCase)
@@ -371,7 +398,10 @@ private[protobuf] object DynamicValueCodec {
     private[this] def reference(regs: Registers): AnyRef = regs.getObject(ObjectOffset)
   }
 
-  /** `DynamicRecord { repeated DynamicField fields = 1; }`, whose fields are `(name, value)` pairs. */
+  /**
+   * `DynamicRecord { repeated DynamicField fields = 1; }`, whose fields are
+   * `(name, value)` pairs.
+   */
   private[this] final class RecordMessage(table: SlotTable, definition: MessageDef)
       extends FamilyMessage[DynamicValue.Record](table, definition) {
     private[this] val fields = table.slots(0)
@@ -382,7 +412,10 @@ private[protobuf] object DynamicValueCodec {
     def writeBody(x: DynamicValue.Record, out: ProtobufWriter): Unit = fields.writeValue(x.fields, out)
   }
 
-  /** `DynamicField { string name = 1; DynamicValue value = 2; }`, a field of a record as a `(name, value)` pair. */
+  /**
+   * `DynamicField { string name = 1; DynamicValue value = 2; }`, a field of a
+   * record as a `(name, value)` pair.
+   */
   private[this] final class FieldMessage(table: SlotTable, definition: MessageDef)
       extends FamilyMessage[(String, DynamicValue)](table, definition) {
     private[this] val name  = table.slots(0)
@@ -425,7 +458,10 @@ private[protobuf] object DynamicValueCodec {
     def writeBody(x: DynamicValue.Sequence, out: ProtobufWriter): Unit = elements.writeValue(x.elements, out)
   }
 
-  /** `DynamicMap { repeated DynamicEntry entries = 1; }`, whose entries are `(key, value)` pairs. */
+  /**
+   * `DynamicMap { repeated DynamicEntry entries = 1; }`, whose entries are
+   * `(key, value)` pairs.
+   */
   private[this] final class MapMessage(table: SlotTable, definition: MessageDef)
       extends FamilyMessage[DynamicValue.Map](table, definition) {
     private[this] val entries = table.slots(0)
@@ -436,7 +472,10 @@ private[protobuf] object DynamicValueCodec {
     def writeBody(x: DynamicValue.Map, out: ProtobufWriter): Unit = entries.writeValue(x.entries, out)
   }
 
-  /** `DynamicEntry { DynamicValue key = 1; DynamicValue value = 2; }`, an entry of a map as a `(key, value)` pair. */
+  /**
+   * `DynamicEntry { DynamicValue key = 1; DynamicValue value = 2; }`, an entry
+   * of a map as a `(key, value)` pair.
+   */
   private[this] final class EntryMessage(table: SlotTable, definition: MessageDef)
       extends FamilyMessage[(DynamicValue, DynamicValue)](table, definition) {
     private[this] val key   = table.slots(0)

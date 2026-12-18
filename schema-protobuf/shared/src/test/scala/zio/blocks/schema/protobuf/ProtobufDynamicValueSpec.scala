@@ -79,7 +79,7 @@ object ProtobufDynamicValueSpec extends SchemaBaseSpec {
     case DynamicValue.Primitive(value) =>
       value match {
         case PrimitiveValue.Unit | _: PrimitiveValue.Instant | _: PrimitiveValue.Duration => level + 1
-        case _                                                                               => level
+        case _                                                                            => level
       }
     case DynamicValue.Record(fields) =>
       if (fields.isEmpty) level + 1 else fields.map(field => deepest(field._2, level + 3)).max
@@ -111,7 +111,9 @@ object ProtobufDynamicValueSpec extends SchemaBaseSpec {
     case other                            => throw new AssertionError(s"not a message: $other")
   }
 
-  /** The codecs of the slots of `message`, a message codec with a slot table. */
+  /**
+   * The codecs of the slots of `message`, a message codec with a slot table.
+   */
   private[this] def slotCodecs(message: ProtobufCodec[?]): List[ProtobufCodec[Any]] =
     message.asInstanceOf[SlotMessageCodec[?]].table.slots.toList.map(_.codec)
 
@@ -126,10 +128,13 @@ object ProtobufDynamicValueSpec extends SchemaBaseSpec {
     (if (field.label == FieldLabel.Repeated) "repeated " else "") + s"$tpe ${field.name} = ${field.number};"
   }
 
-  /** The message definitions reachable from `root`, in the order of a depth-first walk over their fields. */
+  /**
+   * The message definitions reachable from `root`, in the order of a
+   * depth-first walk over their fields.
+   */
   private[this] def reachable(root: MessageDef): List[MessageDef] = {
-    val visited = new java.util.IdentityHashMap[MessageDef, Unit]
-    val order   = List.newBuilder[MessageDef]
+    val visited                             = new java.util.IdentityHashMap[MessageDef, Unit]
+    val order                               = List.newBuilder[MessageDef]
     def visit(definition: MessageDef): Unit =
       if (!visited.containsKey(definition)) {
         visited.put(definition, ())
@@ -285,7 +290,10 @@ object ProtobufDynamicValueSpec extends SchemaBaseSpec {
       },
       test("occurrences of a DynamicValue field merge as messages do") {
         decodes("0a 02 28 01 0a 02 28 02", Holder(int(2))) &&
-        decodes("0a 02 28 00 12 02 28 01 12 02 52 00", DynamicFields(int(0), Some(string("")), Nil, Map.empty, Map.empty))
+        decodes(
+          "0a 02 28 00 12 02 28 01 12 02 52 00",
+          DynamicFields(int(0), Some(string("")), Nil, Map.empty, Map.empty)
+        )
       },
       test("unknown fields and members with an unexpected wire type are skipped") {
         decodes("a0 02 01 28 05", int(5), codec) &&
@@ -347,7 +355,8 @@ object ProtobufDynamicValueSpec extends SchemaBaseSpec {
     ),
     suite("nesting limit")(
       test("33 nested records around an Instant reach level 100 and decode") {
-        val value = inRecords(33, DynamicValue.Primitive(PrimitiveValue.Instant(Instant.ofEpochSecond(1700000000L, 5L))))
+        val value =
+          inRecords(33, DynamicValue.Primitive(PrimitiveValue.Instant(Instant.ofEpochSecond(1700000000L, 5L))))
         assertTrue(deepest(value, 0) == 100) && roundTrip(value, codec)
       },
       test("33 nested records around a variant reach level 101, encode and fail to decode") {

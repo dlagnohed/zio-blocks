@@ -30,31 +30,31 @@ import scala.collection.mutable.ArrayBuffer
  * `Schema#derive(ProtobufFormat)` and `Schema#derive(ProtobufCodecDeriver)`
  * derive codecs the same way. A derived codec lays values out as follows:
  *
- *   - A primitive value: a scalar such as `int32`, `int64`, `double`, `bool`
- *     or `string`, which `BigInt`, `BigDecimal`, `UUID` and the `java.time`
- *     types other than `Instant` and `Duration` use. `Instant`, `Duration` and
- *     `Unit` are the well-known messages `google.protobuf.Timestamp`,
+ *   - A primitive value: a scalar such as `int32`, `int64`, `double`, `bool` or
+ *     `string`, which `BigInt`, `BigDecimal`, `UUID` and the `java.time` types
+ *     other than `Instant` and `Duration` use. `Instant`, `Duration` and `Unit`
+ *     are the well-known messages `google.protobuf.Timestamp`,
  *     `google.protobuf.Duration` and `google.protobuf.Empty`.
  *   - A record: a message whose fields are numbered from 1 in declaration
  *     order. `@Modifier.config("protobuf.field-id", "5")` on a field gives it
- *     the number 5; a number that is not an integer, outside 1 to 536870911,
- *     in the reserved range 19000 to 19999 or used twice fails derivation with
- *     an `IllegalArgumentException`.
+ *     the number 5; a number that is not an integer, outside 1 to 536870911, in
+ *     the reserved range 19000 to 19999 or used twice fails derivation with an
+ *     `IllegalArgumentException`.
  *   - An `Option` or a `Maybe`: an `optional` field, left out for `None` and
  *     written for `Some`, also `Some(0)`.
  *   - An `Either`: a message with `oneof value { A left = 1; B right = 2; }`.
  *   - A variant whose cases are all objects, such as a Scala 3 enum without
  *     parameters: a proto3 `enum`, with nested enumerations flattened and
- *     values numbered from 0 in that order. `protobuf.field-id` on a case
- *     gives it any `Int`, and one case needs the number 0.
+ *     values numbered from 0 in that order. `protobuf.field-id` on a case gives
+ *     it any `Int`, and one case needs the number 0.
  *   - Any other variant, such as a sealed trait: a message with one
- *     `oneof value` and one member per case, numbered from 1 like fields and
- *     by `protobuf.field-id` on a case. A member is written whenever it is the
+ *     `oneof value` and one member per case, numbered from 1 like fields and by
+ *     `protobuf.field-id` on a case. A member is written whenever it is the
  *     value's case, zero or not, and a case object is an empty message.
  *   - A sequence: a `repeated` field, packed when its elements are written as
- *     numbers, such as `Int`, `Double`, `Boolean`, `Char`, `DayOfWeek` and
- *     enum values. A sequence of `Byte`, such as `Array[Byte]` or
- *     `Chunk[Byte]`, is `bytes`.
+ *     numbers, such as `Int`, `Double`, `Boolean`, `Char`, `DayOfWeek` and enum
+ *     values. A sequence of `Byte`, such as `Array[Byte]` or `Chunk[Byte]`, is
+ *     `bytes`.
  *   - A map: `map<K, V>` when the key is written as an integer, a `bool` or a
  *     `string`, such as an `Int`, a `Char`, a `DayOfWeek`, a `String` or a
  *     `UUID`; otherwise, such as for a `Double` or a record key, a `repeated`
@@ -67,23 +67,23 @@ import scala.collection.mutable.ArrayBuffer
  *     member for each primitive type, numbered 1 to 30 in the order of
  *     `PrimitiveValue#typeIndex`, then `record_value = 31`,
  *     `variant_value = 32`, `sequence_value = 33`, `map_value = 34` and
- *     `null_value = 35`. Records, variants, sequences and maps are the
- *     messages `DynamicRecord`, `DynamicVariant`, `DynamicSequence` and
- *     `DynamicMap`, which keep the order and the duplicates of record fields,
- *     sequence elements and map entries. Decoding allows 100 levels of nested
- *     messages, and each record field or map entry takes three of them and
- *     each sequence element or variant value two, so a decoded `DynamicValue`
- *     holds at most 33 nested records or maps, or 50 nested sequences or
- *     variants. `encode` writes deeper values too, and decoding them fails
- *     with `Message nesting exceeds 100 levels`.
+ *     `null_value = 35`. Records, variants, sequences and maps are the messages
+ *     `DynamicRecord`, `DynamicVariant`, `DynamicSequence` and `DynamicMap`,
+ *     which keep the order and the duplicates of record fields, sequence
+ *     elements and map entries. Decoding allows 100 levels of nested messages,
+ *     and each record field or map entry takes three of them and each sequence
+ *     element or variant value two, so a decoded `DynamicValue` holds at most
+ *     33 nested records or maps, or 50 nested sequences or variants. `encode`
+ *     writes deeper values too, and decoding them fails with
+ *     `Message nesting exceeds 100 levels`.
  *
  * Fields are written in field-number order. A field whose value is the proto3
- * default, such as `0`, `false`, `""`, an empty sequence or the enum value 0, is
- * left out, and decodes to that default when it is absent. An absent message
+ * default, such as `0`, `false`, `""`, an empty sequence or the enum value 0,
+ * is left out, and decodes to that default when it is absent. An absent message
  * field decodes to the field's Scala default value, or else to the message
  * decoded from no bytes, such as a record of absent fields or `Instant.EPOCH`.
- * An absent field of a type with no proto3 default, such as `UUID` or a variant,
- * decodes to its Scala default or fails with `Missing field number N`.
+ * An absent field of a type with no proto3 default, such as `UUID` or a
+ * variant, decodes to its Scala default or fails with `Missing field number N`.
  *
  * At the top level, a value that is not a record, a `oneof` variant, an
  * `Either` or a `DynamicValue`, such as an `Int`, an enum value or a `List`, is
@@ -92,8 +92,8 @@ import scala.collection.mutable.ArrayBuffer
  * (`.when[Some]`, `.when[Left]` and `.when[Right]` for `Option` and `Either`),
  * `.at(1)` for an element of a sequence or for a map entry by its index,
  * `.atKey(1)` for the value of a map entry whose key came first, and `.wrapped`
- * for the inside of a wrapper. An error inside a `DynamicValue` has the path
- * of the `DynamicValue`, with no segments below it.
+ * for the inside of a wrapper. An error inside a `DynamicValue` has the path of
+ * the `DynamicValue`, with no segments below it.
  *
  * {{{
  * import zio.blocks.schema._
@@ -306,7 +306,9 @@ object ProtobufCodecDeriver extends Deriver[ProtobufCodec] {
       override def initialValue: java.util.HashMap[TypeId[?], RecordShape] = new java.util.HashMap
     }
 
-  /** Whether a case of a variant is a record without fields or an enumeration. */
+  /**
+   * Whether a case of a variant is a record without fields or an enumeration.
+   */
   private[this] def isEnumerationCase[F[_, _]](term: Term[F, ?, ?]): Boolean = {
     val caseReflect = term.value
     caseReflect.asRecord.exists(_.fields.isEmpty) || caseReflect.isEnumeration

@@ -33,7 +33,10 @@ object ProtoFileSpec extends SchemaBaseSpec {
   private[this] def check(golden: Golden): Spec[Any, Nothing] =
     test(golden.name)(assertTrue(golden.codec.protoFile(golden.packageName) == golden.expected))
 
-  /** `protoFile(packageName)` throws an `IllegalArgumentException` with exactly `message`. */
+  /**
+   * `protoFile(packageName)` throws an `IllegalArgumentException` with exactly
+   * `message`.
+   */
   private[this] def rejects(packageName: String, message: String): TestResult = {
     val error = Try(parcel.protoFile(packageName)).failed.toOption
     assertTrue(

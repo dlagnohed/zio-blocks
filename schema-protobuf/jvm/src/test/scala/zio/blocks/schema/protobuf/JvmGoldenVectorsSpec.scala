@@ -24,10 +24,10 @@ import zio.blocks.schema.protobuf.ProtobufTestUtils._
 import zio.test._
 
 /**
- * The golden vectors of NaNs with a payload, quiet and signaling, which the
- * JVM keeps bit for bit in every position, as protobuf-java does (design
- * 4.2). Scala.js makes a signaling `Float` NaN quiet (`JsFloatSpec`), so the
- * shared `GoldenVectors` hold only the canonical NaN.
+ * The golden vectors of NaNs with a payload, quiet and signaling, which the JVM
+ * keeps bit for bit in every position, as protobuf-java does (design 4.2).
+ * Scala.js makes a signaling `Float` NaN quiet (`JsFloatSpec`), so the shared
+ * `GoldenVectors` hold only the canonical NaN.
  */
 object JvmGoldenVectorsSpec extends SchemaBaseSpec {
   private[this] val floatNaN  = java.lang.Float.intBitsToFloat(0x7fc00001)
@@ -42,7 +42,10 @@ object JvmGoldenVectorsSpec extends SchemaBaseSpec {
   private[this] final val signalingFloatHex  = "0d 01 00 80 7f"
   private[this] final val signalingDoubleHex = "09 01 00 00 00 00 00 f0 7f"
 
-  /** protobuf-java parses `hex` on protoc's descriptor of `codec`'s file and writes the same bytes back. */
+  /**
+   * protobuf-java parses `hex` on protoc's descriptor of `codec`'s file and
+   * writes the same bytes back.
+   */
   private[this] def reserialized(codec: ProtobufCodec[?], hex: String): String = {
     val root = Protoc.rootMessage(codec.protoFile("interop.v1"))
     toHex(DynamicMessage.parseFrom(root, fromHex(hex)).toByteArray)
@@ -91,7 +94,9 @@ object JvmGoldenVectorsSpec extends SchemaBaseSpec {
       roundTrip(floatNaN, floatHex, codec) &&
       assertTrue(codec.decode(fromHex(floatHex)).map(floatBits) == Right(0x7fc00001))
     },
-    test("Double.longBitsToDouble(0x7ff8000000000001L) as a root is 09 01 00 00 00 00 00 f8 7f, and decoding keeps its bits") {
+    test(
+      "Double.longBitsToDouble(0x7ff8000000000001L) as a root is 09 01 00 00 00 00 00 f8 7f, and decoding keeps its bits"
+    ) {
       val codec = codecOf[Double]
       roundTrip(doubleNaN, doubleHex, codec) &&
       assertTrue(codec.decode(fromHex(doubleHex)).map(doubleBits) == Right(0x7ff8000000000001L))
@@ -116,7 +121,9 @@ object JvmGoldenVectorsSpec extends SchemaBaseSpec {
         )
       }
     },
-    test("Float.intBitsToFloat(0x7f800001), a signaling NaN, as a root is 0d 01 00 80 7f, and decoding keeps its bits") {
+    test(
+      "Float.intBitsToFloat(0x7f800001), a signaling NaN, as a root is 0d 01 00 80 7f, and decoding keeps its bits"
+    ) {
       val codec = codecOf[Float]
       roundTrip(signalingFloatNaN, signalingFloatHex, codec) &&
       assertTrue(codec.decode(fromHex(signalingFloatHex)).map(floatBits) == Right(SignalingFloat))

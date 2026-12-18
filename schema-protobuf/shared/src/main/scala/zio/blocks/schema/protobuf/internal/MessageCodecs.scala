@@ -54,7 +54,10 @@ private[protobuf] abstract class MessageCodec[A] extends SingularCodec[A] {
    */
   def decodesEmpty: Boolean = true
 
-  /** The definition of the message in the generated file, or `null` for a well-known type. */
+  /**
+   * The definition of the message in the generated file, or `null` for a
+   * well-known type.
+   */
   def messageDef: MessageDef
 
   def writeBody(x: A, out: ProtobufWriter): Unit
@@ -219,7 +222,10 @@ private[protobuf] final class FieldSlot(
   /** Stores the value of a non-singular slot from its accumulator. */
   def finishAccumulator(regs: Registers): Unit = store(regs, field.end(regs.getObject(accOffset)))
 
-  /** Stores the absent value of a slot that had no record, by `absentRule` (7.2). */
+  /**
+   * Stores the absent value of a slot that had no record, by `absentRule`
+   * (7.2).
+   */
   def storeAbsent(regs: Registers, in: ProtobufReader): Unit = absentRule match {
     case Absent.Zero    => if (!zeroIsBlank) store(regs, singular.zeroValue)
     case Absent.Message =>
@@ -242,7 +248,10 @@ private[protobuf] final class FieldSlot(
   /** The value in the slot's register, by type tag, with a primitive boxed. */
   def load(regs: Registers): Any = RegisterAccess.load(regs, regOffset, typeTag)
 
-  /** Writes the slot's value from its register, with implicit presence where it applies. */
+  /**
+   * Writes the slot's value from its register, with implicit presence where it
+   * applies.
+   */
   def write(regs: Registers, out: ProtobufWriter): Unit = {
     val c = singular
     (typeTag: @switch) match {
@@ -307,7 +316,10 @@ private[protobuf] final class FieldSlot(
     }
   }
 
-  /** Writes `value` as this slot's field, with implicit presence where it applies. */
+  /**
+   * Writes `value` as this slot's field, with implicit presence where it
+   * applies.
+   */
   def writeValue(value: Any, out: ProtobufWriter): Unit = {
     val c = singular
     if (c eq null) field.writeField(value, tagBytes, out)
@@ -317,7 +329,10 @@ private[protobuf] final class FieldSlot(
     }
   }
 
-  /** Rethrows `error` with the slot's span in front of its path, if the slot has one. */
+  /**
+   * Rethrows `error` with the slot's span in front of its path, if the slot has
+   * one.
+   */
   def fail(error: Throwable): Nothing =
     if (span eq null) throw error
     else ProtobufCodec.rethrow(span, error)
@@ -453,9 +468,9 @@ private[protobuf] object SlotTable {
 }
 
 /**
- * A message codec that decodes with the shared loop of 9.3 over its slot
- * table and builds its value in `finish`, from the registers and the `oneof`
- * case that was set last (-1 for none).
+ * A message codec that decodes with the shared loop of 9.3 over its slot table
+ * and builds its value in `finish`, from the registers and the `oneof` case
+ * that was set last (-1 for none).
  */
 private[protobuf] abstract class SlotMessageCodec[A](val table: SlotTable) extends MessageCodec[A] {
 
@@ -544,7 +559,9 @@ private[protobuf] abstract class SlotMessageCodec[A](val table: SlotTable) exten
   }
 }
 
-/** The layout of a record that the deriver caches for recursive records (9.5). */
+/**
+ * The layout of a record that the deriver caches for recursive records (9.5).
+ */
 private[protobuf] final class RecordShape(val table: SlotTable, val messageDef: MessageDef)
 
 /** A record: a message whose fields are the record's fields. */
@@ -580,8 +597,8 @@ private[protobuf] final class RecordCodec[A](
  * A message `<Name>Value { value = 1; }` with one field that holds `inner` and
  * adds no path segment: the root wrapper of a root that is not a message of the
  * generated file (4.1), or the value wrapper of a non-singular codec in a
- * singular position (4.8). Its `value` field has the presence of a record field,
- * and zero bytes decode to the absent value of `inner`.
+ * singular position (4.8). Its `value` field has the presence of a record
+ * field, and zero bytes decode to the absent value of `inner`.
  */
 private[protobuf] sealed abstract class WrapperCodec[A](inner: ProtobufCodec[A])
     extends SlotMessageCodec[A](WrapperCodec.tableOf(inner)) {
@@ -616,7 +633,10 @@ private[protobuf] object WrapperCodec {
   }
 }
 
-/** The root wrapper of a codec whose type is not a message of the generated file (4.1). */
+/**
+ * The root wrapper of a codec whose type is not a message of the generated file
+ * (4.1).
+ */
 private[protobuf] final class RootWrapperCodec[A](inner: ProtobufCodec[A]) extends WrapperCodec[A](inner) {
   private[protobuf] override def isRootMessage: Boolean = true
 }
@@ -638,10 +658,10 @@ private[protobuf] object ValueWrapperCodec {
 }
 
 /**
- * A variant as a message with one `oneof value` (4.7): a slot per case, numbered
- * by `FieldNumbers.oneofCaseNumbers`, each with a register of its own by type
- * tag and the span `.when[Case]`. The member of the value's case is written
- * whatever its value, and decoding fails when no case is set.
+ * A variant as a message with one `oneof value` (4.7): a slot per case,
+ * numbered by `FieldNumbers.oneofCaseNumbers`, each with a register of its own
+ * by type tag and the span `.when[Case]`. The member of the value's case is
+ * written whatever its value, and decoding fails when no case is set.
  */
 private[protobuf] final class OneofCodec[A](
   private[protobuf] val typeId: TypeId[?],

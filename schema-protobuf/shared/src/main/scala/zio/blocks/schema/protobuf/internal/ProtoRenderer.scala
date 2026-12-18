@@ -60,7 +60,9 @@ private[protobuf] object ProtoRenderer {
       }
     }
 
-  /** Whether `name` is identifiers `[A-Za-z_][A-Za-z0-9_]*` separated by dots. */
+  /**
+   * Whether `name` is identifiers `[A-Za-z_][A-Za-z0-9_]*` separated by dots.
+   */
   private[this] def isPackageName(name: String): Boolean = {
     var valid   = true
     var atStart = true
@@ -75,10 +77,16 @@ private[protobuf] object ProtoRenderer {
     valid && !atStart
   }
 
-  /** The fields of a message, then the members of its `oneof value`: the names of the message's scope. */
+  /**
+   * The fields of a message, then the members of its `oneof value`: the names
+   * of the message's scope.
+   */
   private[this] def itemsOf(message: MessageDef): IndexedSeq[FieldDef] = message.fields ++ message.oneofMembers
 
-  /** The types a field refers to: the key type of a `map<>` field, then its type. */
+  /**
+   * The types a field refers to: the key type of a `map<>` field, then its
+   * type.
+   */
   private[this] def typesOf(field: FieldDef): List[ProtoType] = field.label match {
     case FieldLabel.Map(keyType) => keyType :: field.tpe :: Nil
     case _                       => field.tpe :: Nil
@@ -116,20 +124,29 @@ private[protobuf] object ProtoRenderer {
     (field.name, field.number, label, typeSignature(field.tpe))
   }
 
-  /** A type as signatures compare it: a scalar or a well-known type itself, a reference by its target's key. */
+  /**
+   * A type as signatures compare it: a scalar or a well-known type itself, a
+   * reference by its target's key.
+   */
   private[this] def typeSignature(tpe: ProtoType): Any = tpe match {
     case ProtoType.MessageRef(definition) => ("message", definition.key)
     case ProtoType.EnumRef(definition)    => ("enum", definition.key)
     case other                            => other
   }
 
-  /** The id of each key by its first occurrence: equal keys get equal ids, which are numbered from 0. */
+  /**
+   * The id of each key by its first occurrence: equal keys get equal ids, which
+   * are numbered from 0.
+   */
   private[this] def denseIds(keys: collection.Seq[Any]): Array[Int] = {
     val ids = new mutable.HashMap[Any, Int]
     keys.iterator.map(key => ids.getOrElseUpdate(key, ids.size)).toArray
   }
 
-  /** The values of an enum in the order the file lists them: the value numbered 0, then the others in order. */
+  /**
+   * The values of an enum in the order the file lists them: the value numbered
+   * 0, then the others in order.
+   */
   private[this] def printedValues(definition: EnumDef): IndexedSeq[EnumValueDef] = {
     val values = definition.values
     val zero   = values.indexWhere(_.number == 0)
@@ -137,7 +154,10 @@ private[protobuf] object ProtoRenderer {
     else values(zero) +: values.patch(zero, Nil, 1)
   }
 
-  /** The field rule of 8.2 upper-cased, as an enum value name and the prefix of one take it. */
+  /**
+   * The field rule of 8.2 upper-cased, as an enum value name and the prefix of
+   * one take it.
+   */
   private[this] def upperSnake(name: String, number: Int): String = {
     val snake = ProtoModel.fieldName(name, number)
     val sb    = new java.lang.StringBuilder(snake.length)
@@ -149,13 +169,22 @@ private[protobuf] object ProtoRenderer {
     sb.toString
   }
 
-  /** protoc's default JSON name of a field: each `_` dropped and the character after it upper-cased. */
+  /**
+   * protoc's default JSON name of a field: each `_` dropped and the character
+   * after it upper-cased.
+   */
   private[this] def jsonName(name: String): String = camel(name, upperFirst = false, lowerRest = false)
 
-  /** protoc's `MapEntryName`: the type it nests in the message of a `map<>` field named `name`. */
+  /**
+   * protoc's `MapEntryName`: the type it nests in the message of a `map<>`
+   * field named `name`.
+   */
   private[this] def mapEntryName(name: String): String = camel(name, upperFirst = true, lowerRest = false) + "Entry"
 
-  /** protoc's `EnumValueToPascalCase`: the key by which it compares the values of an enum after their prefix. */
+  /**
+   * protoc's `EnumValueToPascalCase`: the key by which it compares the values
+   * of an enum after their prefix.
+   */
   private[this] def pascalKey(part: String): String = camel(part, upperFirst = true, lowerRest = true)
 
   /**
@@ -195,7 +224,10 @@ private[protobuf] object ProtoRenderer {
    */
   private final class Rendering(root: MessageDef) {
 
-    /** Every `MessageDef` and `EnumDef` that the root reaches, by identity, the root first (8.3, step 1). */
+    /**
+     * Every `MessageDef` and `EnumDef` that the root reaches, by identity, the
+     * root first (8.3, step 1).
+     */
     private[this] val definitions = new mutable.ArrayBuffer[AnyRef]
 
     private[this] val indexes = new java.util.IdentityHashMap[AnyRef, Integer]
@@ -212,7 +244,10 @@ private[protobuf] object ProtoRenderer {
       }
     }
 
-    /** For each definition, the definitions its fields and members refer to, by index, in their order. */
+    /**
+     * For each definition, the definitions its fields and members refer to, by
+     * index, in their order.
+     */
     private[this] val references: Array[Array[Int]] = {
       val result = new mutable.ArrayBuffer[Array[Int]]
       indexOf(root)
@@ -252,10 +287,10 @@ private[protobuf] object ProtoRenderer {
      * class, which the file renders.
      */
     private[this] val order: Array[Int] = {
-      val result    = new mutable.ArrayBuffer[Int]
-      val visited   = new Array[Boolean](classCount)
-      val stack     = new mutable.ArrayBuffer[Int]
-      val positions = new mutable.ArrayBuffer[Int]
+      val result                = new mutable.ArrayBuffer[Int]
+      val visited               = new Array[Boolean](classCount)
+      val stack                 = new mutable.ArrayBuffer[Int]
+      val positions             = new mutable.ArrayBuffer[Int]
       def enter(idx: Int): Unit = {
         visited(classes(idx)) = true
         result += idx
@@ -282,14 +317,17 @@ private[protobuf] object ProtoRenderer {
     /** The final name of each class (8.2, pass 1). */
     private[this] val typeNames = new Array[String](classCount)
 
-    /** The final names of the values of each enum class, in the order the file lists them (8.2, pass 1). */
+    /**
+     * The final names of the values of each enum class, in the order the file
+     * lists them (8.2, pass 1).
+     */
     private[this] val valueNames = new Array[IndexedSeq[String]](classCount)
 
     // Pass 1: messages, enums and enum values share one table of file-scope names, filled in output order. A type
     // whose base name is taken gets the first free of 2, 3, ...; an enum value whose name is taken, or whose part after
     // the prefix has the PascalCase key of an earlier value of its enum, gets the first of _2, _3, ... that is neither.
     locally {
-      val taken = new mutable.HashSet[String]
+      val taken                      = new mutable.HashSet[String]
       def free(base: String): String = {
         var name   = base
         var suffix = 2
@@ -325,7 +363,10 @@ private[protobuf] object ProtoRenderer {
       }
     }
 
-    /** The final names of the fields and members of each message class, in declaration order (8.2, pass 2). */
+    /**
+     * The final names of the fields and members of each message class, in
+     * declaration order (8.2, pass 2).
+     */
     private[this] val fieldNames = new Array[IndexedSeq[String]](classCount)
 
     // Pass 2, per message once every type name is final: a field takes the first of name, name_2, name_3, ... whose
@@ -368,7 +409,10 @@ private[protobuf] object ProtoRenderer {
       }
     }
 
-    /** The text of the file (8.1), with the imports of the well-known types its definitions use. */
+    /**
+     * The text of the file (8.1), with the imports of the well-known types its
+     * definitions use.
+     */
     def text(packageName: String): String = {
       val imports = new mutable.TreeSet[String]
       val body    = new java.lang.StringBuilder

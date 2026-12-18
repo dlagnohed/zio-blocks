@@ -43,7 +43,9 @@ private[protobuf] object NewtypeCodecs {
   def fail(error: Throwable): Nothing = ProtobufCodec.rethrow(DynamicOptic.Node.Wrapped, error)
 }
 
-/** A newtype over a scalar or an enum: `wrap` and `unwrap` convert each value. */
+/**
+ * A newtype over a scalar or an enum: `wrap` and `unwrap` convert each value.
+ */
 private[protobuf] final class NewtypeSingular[A, B](
   private[protobuf] val typeId: TypeId[?],
   inner: SingularCodec[B],
@@ -58,7 +60,10 @@ private[protobuf] final class NewtypeSingular[A, B](
 
   def isZero(x: A): Boolean = inner.isZero(unwrap(x))
 
-  /** `wrap` of the wrapped zero value, which an absent field decodes to; `wrap` may reject it. */
+  /**
+   * `wrap` of the wrapped zero value, which an absent field decodes to; `wrap`
+   * may reject it.
+   */
   def zeroValue: A =
     try wrap(inner.zeroValue)
     catch {
@@ -108,8 +113,8 @@ private[protobuf] final class NewtypeMessage[A, B](
 
 /**
  * A newtype over an optional, repeated or map codec: `unwrap` converts the
- * value that `writeField` writes and `wrap` the one that `end` and
- * `readMerged` return, while the accumulator state is `inner`'s.
+ * value that `writeField` writes and `wrap` the one that `end` and `readMerged`
+ * return, while the accumulator state is `inner`'s.
  */
 private[protobuf] final class NewtypeField[A, B](
   private[protobuf] val typeId: TypeId[?],

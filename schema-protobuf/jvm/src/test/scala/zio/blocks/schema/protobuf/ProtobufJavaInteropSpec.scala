@@ -68,24 +68,30 @@ import scala.jdk.CollectionConverters._
 
 /**
  * Wire compatibility with Google's protobuf-java 4.37.0 (design 14.2 and the
- * interop matrix of 14.3). Every descriptor comes from protoc: `Protoc` compiles
- * the codec's `protoFile`, and none is built by hand (the unpacked cases change
- * only the `packed` option of a copy of protoc's descriptor).
+ * interop matrix of 14.3). Every descriptor comes from protoc: `Protoc`
+ * compiles the codec's `protoFile`, and none is built by hand (the unpacked
+ * cases change only the `packed` option of a copy of protoc's descriptor).
  *
  * Each case pairs a Scala value with the message protobuf-java builds for it,
- * whose fields are given by number together with the name protoc must have given
- * them. Direction 1: protobuf-java parses the codec's bytes to exactly that
- * message, with no unknown field, and writes the same bytes back. Direction 2:
- * the codec decodes the bytes protobuf-java writes for that message to the
- * value.
+ * whose fields are given by number together with the name protoc must have
+ * given them. Direction 1: protobuf-java parses the codec's bytes to exactly
+ * that message, with no unknown field, and writes the same bytes back.
+ * Direction 2: the codec decodes the bytes protobuf-java writes for that
+ * message to the value.
  */
 object ProtobufJavaInteropSpec extends SchemaBaseSpec {
   private[this] final val InteropPackage = "interop.v1"
 
-  /** A message: its fields, each by number, with the name protoc's descriptor must have for it. */
+  /**
+   * A message: its fields, each by number, with the name protoc's descriptor
+   * must have for it.
+   */
   final case class Msg(fields: F*)
 
-  /** Field `number`, named `name` in protoc's descriptor, holding `value` (`Rep` for a repeated field). */
+  /**
+   * Field `number`, named `name` in protoc's descriptor, holding `value` (`Rep`
+   * for a repeated field).
+   */
   final case class F(number: Int, name: String, value: Any)
 
   /** The elements of a repeated field, a `map<>` field's entries included. */
@@ -97,13 +103,22 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
   /** A `bytes` value, as hex. */
   final case class Bytes(hex: String)
 
-  /** A message that one of Google's generated classes built, such as `com.google.protobuf.Timestamp`. */
+  /**
+   * A message that one of Google's generated classes built, such as
+   * `com.google.protobuf.Timestamp`.
+   */
   final case class Generated(message: Message)
 
-  /** An entry of a `map<>` field or of a declared entry message, with both fields. */
+  /**
+   * An entry of a `map<>` field or of a declared entry message, with both
+   * fields.
+   */
   private[this] def entry(key: Any, value: Any): Msg = Msg(F(1, "key", key), F(2, "value", value))
 
-  /** A `DynamicValue` message whose `oneof` member `number`, named `name`, holds `value`. */
+  /**
+   * A `DynamicValue` message whose `oneof` member `number`, named `name`, holds
+   * `value`.
+   */
   private[this] def dynamic(number: Int, name: String, value: Any): Msg = Msg(F(number, name, value))
 
   /** A `DynamicField` message. */
@@ -216,7 +231,10 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
     implicit val schema: Schema[Repeated] = Schema.derived
   }
 
-  /** `map<>` fields with the key families of 4.6: int32, int64, bool, string and uint32, also by mapping. */
+  /**
+   * `map<>` fields with the key families of 4.6: int32, int64, bool, string and
+   * uint32, also by mapping.
+   */
   case class Keyed(
     byInt: Map[Int, String],
     byLong: Map[Long, Int],
@@ -236,7 +254,10 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
     implicit val schema: Schema[Scores] = Schema.derived
   }
 
-  /** The map rule of design 8.2: the field becomes `cache_2`, so its entry type does not hide `CacheEntry`. */
+  /**
+   * The map rule of design 8.2: the field becomes `cache_2`, so its entry type
+   * does not hide `CacheEntry`.
+   */
   object Caching {
     case class CacheEntry(hits: Int)
 
@@ -246,7 +267,10 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
     }
   }
 
-  /** Declared `<Map>Entry` messages: keys of a float, record, enum and well-known type (4.6). */
+  /**
+   * Declared `<Map>Entry` messages: keys of a float, record, enum and
+   * well-known type (4.6).
+   */
   case class Declared(
     byDouble: Map[Double, String],
     byPoint: Map[Point, Int],
@@ -259,9 +283,10 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
 
   sealed trait Payment
   object Payment {
-    case class Card(number: String)                                         extends Payment
-    @Modifier.config("protobuf.field-id", "7") case class Cash(cents: Long) extends Payment
-    case object Free                                                        extends Payment
+    case class Card(number: String) extends Payment
+    @Modifier.config("protobuf.field-id", "7")
+    case class Cash(cents: Long) extends Payment
+    case object Free             extends Payment
 
     implicit val schema: Schema[Payment] = Schema.derived
   }
@@ -276,17 +301,22 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
     implicit val schema: Schema[Shape] = Schema.derived
   }
 
-  /** A Scala 3 enum whose singleton case carries an override on its own schema (5.1). */
+  /**
+   * A Scala 3 enum whose singleton case carries an override on its own schema
+   * (5.1).
+   */
   enum Level derives Schema {
     case Low
-    @Modifier.config("protobuf.field-id", "5") case High
+    @Modifier.config("protobuf.field-id", "5")
+    case High
     case Mid
   }
 
   sealed trait Pet
   object Pet {
-    case object Cat                                            extends Pet
-    @Modifier.config("protobuf.field-id", "9") case object Dog extends Pet
+    case object Cat extends Pet
+    @Modifier.config("protobuf.field-id", "9")
+    case object Dog extends Pet
 
     implicit val schema: Schema[Pet] = Schema.derived
   }
@@ -294,10 +324,10 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
   /** A nested enumeration, flattened into one enum (4.7). */
   sealed trait Tone
   object Tone {
-    sealed trait Warm   extends Tone
-    case object Red     extends Warm
-    case object Orange  extends Warm
-    case object Blue    extends Tone
+    sealed trait Warm  extends Tone
+    case object Red    extends Warm
+    case object Orange extends Warm
+    case object Blue   extends Tone
 
     implicit val schema: Schema[Tone] = Schema.derived
   }
@@ -305,8 +335,10 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
   /** The negative enum numbers of review NIT 2. */
   enum Op derives Schema {
     case Minus
-    @Modifier.config("protobuf.field-id", "-1") case `+`
-    @Modifier.config("protobuf.field-id", "-2147483648") case `-`
+    @Modifier.config("protobuf.field-id", "-1")
+    case `+`
+    @Modifier.config("protobuf.field-id", "-2147483648")
+    case `-`
   }
 
   case class Enums(level: Level, pet: Pet, tone: Tone, op: Op)
@@ -400,7 +432,10 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
     implicit val schema: Schema[Longs] = Schema.derived
   }
 
-  /** The example of design 8.3: `customer.billing.zip` is `sint32`, `referrer.billing.zip` stays `int32`. */
+  /**
+   * The example of design 8.3: `customer.billing.zip` is `sint32`,
+   * `referrer.billing.zip` stays `int32`.
+   */
   object Dedup {
     case class Address(zip: Int)
 
@@ -421,7 +456,10 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
     implicit val schema: Schema[Shipment] = Schema.derived
   }
 
-  /** Builds `message` on `descriptor`, checking each field's number, name and label against protoc's descriptor. */
+  /**
+   * Builds `message` on `descriptor`, checking each field's number, name and
+   * label against protoc's descriptor.
+   */
   private[this] def build(descriptor: Descriptor, message: Msg): DynamicMessage = {
     val builder = DynamicMessage.newBuilder(descriptor)
     message.fields.foreach { case F(number, name, value) =>
@@ -470,16 +508,22 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
   /** Fails the test: the expected message does not fit protoc's descriptor. */
   private[this] def mismatch(message: String): Nothing = throw new AssertionError(message)
 
-  /** Whether `message` or a message inside it kept fields that its descriptor does not know. */
+  /**
+   * Whether `message` or a message inside it kept fields that its descriptor
+   * does not know.
+   */
   private[this] def hasUnknownFields(message: Message): Boolean =
     !message.getUnknownFields.asMap.isEmpty || message.getAllFields.asScala.exists { case (field, value) =>
       field.getJavaType == JavaType.MESSAGE && (value match {
-        case elements: java.util.List[?] => elements.asScala.exists(element => hasUnknownFields(element.asInstanceOf[Message]))
-        case nested                      => hasUnknownFields(nested.asInstanceOf[Message])
+        case elements: java.util.List[?] =>
+          elements.asScala.exists(element => hasUnknownFields(element.asInstanceOf[Message]))
+        case nested => hasUnknownFields(nested.asInstanceOf[Message])
       })
     }
 
-  /** protoc's descriptor of the root message of `codec`'s file in `packageName`. */
+  /**
+   * protoc's descriptor of the root message of `codec`'s file in `packageName`.
+   */
   private[this] def rootOf(codec: ProtobufCodec[?], packageName: String = InteropPackage): Descriptor =
     Protoc.rootMessage(codec.protoFile(packageName))
 
@@ -498,11 +542,18 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
       val root   = rootOf(codec, packageName)
       val bytes  = codec.encode(value)
       val parsed = DynamicMessage.parseFrom(root, bytes)
-      assertTrue(parsed == build(root, message), !hasUnknownFields(parsed), toHex(parsed.toByteArray) == toHex(bytes)) &&
+      assertTrue(
+        parsed == build(root, message),
+        !hasUnknownFields(parsed),
+        toHex(parsed.toByteArray) == toHex(bytes)
+      ) &&
       hex.fold(assertCompletes)(expected => assertTrue(toHex(bytes) == normalize(expected)))
     }
 
-  /** Direction 2: the codec decodes the bytes protobuf-java writes for `message` (`hex`, when given) to `expected`. */
+  /**
+   * Direction 2: the codec decodes the bytes protobuf-java writes for `message`
+   * (`hex`, when given) to `expected`.
+   */
   private[this] def fromJava[A](
     codec: ProtobufCodec[A],
     message: Msg,
@@ -516,7 +567,10 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
       hex.fold(assertCompletes)(written => assertTrue(toHex(bytes) == normalize(written)))
     }
 
-  /** `value` and `message` in both directions, on protoc's descriptor of `codec`'s file in `packageName`. */
+  /**
+   * `value` and `message` in both directions, on protoc's descriptor of
+   * `codec`'s file in `packageName`.
+   */
   private[this] def bothWith[A](
     name: String,
     codec: ProtobufCodec[A],
@@ -534,7 +588,10 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
     schema: Schema[A]
   ): Spec[Any, Throwable] = bothWith(name, codecOf[A], value, message, hex)
 
-  /** Direction 2 alone, for messages whose bytes the codec does not write itself (unset or explicit fields). */
+  /**
+   * Direction 2 alone, for messages whose bytes the codec does not write itself
+   * (unset or explicit fields).
+   */
   private[this] def fromJavaOnly[A](
     name: String,
     codec: ProtobufCodec[A],
@@ -548,7 +605,12 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
    * protobuf-java parses as `mergeFrom` merges the messages, decodes to
    * `expected`, and `expected` encodes to protobuf-java's merged message.
    */
-  private[this] def merged[A](name: String, codec: ProtobufCodec[A], messages: List[Msg], expected: A): Spec[Any, Throwable] =
+  private[this] def merged[A](
+    name: String,
+    codec: ProtobufCodec[A],
+    messages: List[Msg],
+    expected: A
+  ): Spec[Any, Throwable] =
     test(name) {
       ZIO.attemptBlocking {
         val root       = rootOf(codec)
@@ -561,7 +623,10 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
       }
     }
 
-  /** protoc's descriptor of `root` with `[packed = false]` on every repeated scalar and enum field of its file. */
+  /**
+   * protoc's descriptor of `root` with `[packed = false]` on every repeated
+   * scalar and enum field of its file.
+   */
   private[this] def unpackedCopy(root: Descriptor): Descriptor = {
     val file  = root.getFile
     val proto = file.toProto.toBuilder
@@ -581,8 +646,17 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
     FileDescriptor.buildFrom(proto.build(), file.getDependencies.asScala.toArray).findMessageTypeByName(root.getName)
   }
 
-  /** protobuf-java writes `message` unpacked, as `hex`, and the codec decodes it to `expected`. */
-  private[this] def unpacked[A](name: String, codec: ProtobufCodec[A], message: Msg, expected: A, hex: String): Spec[Any, Throwable] =
+  /**
+   * protobuf-java writes `message` unpacked, as `hex`, and the codec decodes it
+   * to `expected`.
+   */
+  private[this] def unpacked[A](
+    name: String,
+    codec: ProtobufCodec[A],
+    message: Msg,
+    expected: A,
+    hex: String
+  ): Spec[Any, Throwable] =
     test(name) {
       ZIO.attemptBlocking {
         val bytes = build(unpackedCopy(rootOf(codec)), message).toByteArray
@@ -610,7 +684,10 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
       }
     }
 
-  /** protobuf-java parses the vector's bytes without unknown fields on protoc's descriptor and writes them back. */
+  /**
+   * protobuf-java parses the vector's bytes without unknown fields on protoc's
+   * descriptor and writes them back.
+   */
   private[this] def replay[A](vector: GoldenVector[A]): Spec[Any, Throwable] =
     test(vector.name) {
       ZIO.attemptBlocking {
@@ -619,7 +696,10 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
       }
     }
 
-  /** The message of the `InvalidProtocolBufferException` that `call` throws, or `None` when it returns. */
+  /**
+   * The message of the `InvalidProtocolBufferException` that `call` throws, or
+   * `None` when it returns.
+   */
   private[this] def javaError(call: => Any): Option[String] =
     try {
       call
@@ -707,7 +787,10 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
     F(27, "zone_offset", 3600)
   )
 
-  /** The same fields of `zeros`, set explicitly: protobuf-java writes only the messages. */
+  /**
+   * The same fields of `zeros`, set explicitly: protobuf-java writes only the
+   * messages.
+   */
   private[this] val atZero: List[F] = List(
     F(1, "unit", Msg()),
     F(2, "boolean", false),
@@ -725,7 +808,10 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
     F(27, "zone_offset", 0)
   )
 
-  /** The fields of `primitives` and `zeros` that have no zero value, so every message holds them. */
+  /**
+   * The fields of `primitives` and `zeros` that have no zero value, so every
+   * message holds them.
+   */
   private[this] val withoutZero: List[F] = List(
     F(11, "big_int", "-12345678901234567890"),
     F(12, "big_decimal", "1.50"),
@@ -820,38 +906,41 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
     )
   )
 
-  /** The primitives that `dynamicRecord` does not hold, each with its `oneof` member. */
+  /**
+   * The primitives that `dynamicRecord` does not hold, each with its `oneof`
+   * member.
+   */
   private[this] val dynamicPrimitives: List[(PrimitiveValue, Msg)] = List(
-    PrimitiveValue.Boolean(false)                  -> dynamic(2, "boolean_value", false),
-    PrimitiveValue.Byte(-1)                        -> dynamic(3, "byte_value", -1),
-    PrimitiveValue.Short(300)                      -> dynamic(4, "short_value", 300),
-    PrimitiveValue.Long(Long.MaxValue)             -> dynamic(6, "long_value", Long.MaxValue),
-    PrimitiveValue.Float(-1.5f)                    -> dynamic(7, "float_value", -1.5f),
-    PrimitiveValue.Double(0.0)                     -> dynamic(8, "double_value", 0.0),
-    PrimitiveValue.Char('\ud800')                  -> dynamic(9, "char_value", 0xd800),
-    PrimitiveValue.BigInt(BigInt(-42))             -> dynamic(11, "big_int_value", "-42"),
-    PrimitiveValue.BigDecimal(BigDecimal("-1.50")) -> dynamic(12, "big_decimal_value", "-1.50"),
-    PrimitiveValue.DayOfWeek(DayOfWeek.MONDAY)     -> dynamic(13, "day_of_week_value", 1),
+    PrimitiveValue.Boolean(false)                                -> dynamic(2, "boolean_value", false),
+    PrimitiveValue.Byte(-1)                                      -> dynamic(3, "byte_value", -1),
+    PrimitiveValue.Short(300)                                    -> dynamic(4, "short_value", 300),
+    PrimitiveValue.Long(Long.MaxValue)                           -> dynamic(6, "long_value", Long.MaxValue),
+    PrimitiveValue.Float(-1.5f)                                  -> dynamic(7, "float_value", -1.5f),
+    PrimitiveValue.Double(0.0)                                   -> dynamic(8, "double_value", 0.0),
+    PrimitiveValue.Char('\ud800')                                -> dynamic(9, "char_value", 0xd800),
+    PrimitiveValue.BigInt(BigInt(-42))                           -> dynamic(11, "big_int_value", "-42"),
+    PrimitiveValue.BigDecimal(BigDecimal("-1.50"))               -> dynamic(12, "big_decimal_value", "-1.50"),
+    PrimitiveValue.DayOfWeek(DayOfWeek.MONDAY)                   -> dynamic(13, "day_of_week_value", 1),
     PrimitiveValue.Duration(Duration.ofSeconds(-1L, 500000000L)) ->
       dynamic(14, "duration_value", Msg(F(2, "nanos", -500000000))),
-    PrimitiveValue.LocalDate(LocalDate.of(2024, 2, 29)) -> dynamic(16, "local_date_value", "2024-02-29"),
+    PrimitiveValue.LocalDate(LocalDate.of(2024, 2, 29))                     -> dynamic(16, "local_date_value", "2024-02-29"),
     PrimitiveValue.LocalDateTime(LocalDateTime.of(2024, 2, 29, 10, 15, 30)) ->
       dynamic(17, "local_date_time_value", "2024-02-29T10:15:30"),
-    PrimitiveValue.LocalTime(LocalTime.of(10, 15, 30)) -> dynamic(18, "local_time_value", "10:15:30"),
-    PrimitiveValue.Month(Month.DECEMBER)               -> dynamic(19, "month_value", 12),
-    PrimitiveValue.MonthDay(MonthDay.of(12, 3))        -> dynamic(20, "month_day_value", "--12-03"),
+    PrimitiveValue.LocalTime(LocalTime.of(10, 15, 30))                                                  -> dynamic(18, "local_time_value", "10:15:30"),
+    PrimitiveValue.Month(Month.DECEMBER)                                                                -> dynamic(19, "month_value", 12),
+    PrimitiveValue.MonthDay(MonthDay.of(12, 3))                                                         -> dynamic(20, "month_day_value", "--12-03"),
     PrimitiveValue.OffsetDateTime(OffsetDateTime.of(2024, 2, 29, 10, 15, 30, 0, ZoneOffset.ofHours(1))) ->
       dynamic(21, "offset_date_time_value", "2024-02-29T10:15:30+01:00"),
     PrimitiveValue.OffsetTime(OffsetTime.of(10, 15, 30, 0, ZoneOffset.ofHours(-5))) ->
       dynamic(22, "offset_time_value", "10:15:30-05:00"),
-    PrimitiveValue.Period(Period.of(1, 2, 3))           -> dynamic(23, "period_value", "P1Y2M3D"),
-    PrimitiveValue.Year(Year.of(0))                     -> dynamic(24, "year_value", 0),
-    PrimitiveValue.YearMonth(YearMonth.of(2024, 2))     -> dynamic(25, "year_month_value", "2024-02"),
-    PrimitiveValue.ZoneId(ZoneId.of("Europe/Paris"))    -> dynamic(26, "zone_id_value", "Europe/Paris"),
-    PrimitiveValue.ZoneOffset(ZoneOffset.UTC)           -> dynamic(27, "zone_offset_value", 0),
+    PrimitiveValue.Period(Period.of(1, 2, 3))                                                             -> dynamic(23, "period_value", "P1Y2M3D"),
+    PrimitiveValue.Year(Year.of(0))                                                                       -> dynamic(24, "year_value", 0),
+    PrimitiveValue.YearMonth(YearMonth.of(2024, 2))                                                       -> dynamic(25, "year_month_value", "2024-02"),
+    PrimitiveValue.ZoneId(ZoneId.of("Europe/Paris"))                                                      -> dynamic(26, "zone_id_value", "Europe/Paris"),
+    PrimitiveValue.ZoneOffset(ZoneOffset.UTC)                                                             -> dynamic(27, "zone_offset_value", 0),
     PrimitiveValue.ZonedDateTime(ZonedDateTime.of(2024, 2, 29, 10, 15, 30, 0, ZoneId.of("Europe/Paris"))) ->
       dynamic(28, "zoned_date_time_value", "2024-02-29T10:15:30+01:00[Europe/Paris]"),
-    PrimitiveValue.Currency(Currency.getInstance("EUR")) -> dynamic(29, "currency_value", "EUR"),
+    PrimitiveValue.Currency(Currency.getInstance("EUR"))                         -> dynamic(29, "currency_value", "EUR"),
     PrimitiveValue.UUID(UUID.fromString("123e4567-e89b-12d3-a456-426614174000")) ->
       dynamic(30, "uuid_value", "123e4567-e89b-12d3-a456-426614174000")
   )
@@ -862,9 +951,9 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
   private[this] val valueNames = List("zero", "one", "minus one", "min", "max")
 
   /**
-   * An integer encoding in the four positions of `codec`'s record: the
-   * singular field 1, the packed repeated field 2, the key of the `map<>` field
-   * 3 and the value of the `map<>` field 4, each holding 0, 1, -1, min and max
+   * An integer encoding in the four positions of `codec`'s record: the singular
+   * field 1, the packed repeated field 2, the key of the `map<>` field 3 and
+   * the value of the `map<>` field 4, each holding 0, 1, -1, min and max
    * (`values`), plus the repeated field as protobuf-java writes it unpacked.
    */
   private[this] def encoding[A, R](
@@ -1131,9 +1220,9 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
       both(
         "non-zero keys and values",
         Declared(
-          Map(1.5 -> "a", -0.0 -> "z"),
-          Map(Point(1, 2) -> 3),
-          Map(Tier.Pro -> Point(1, 0)),
+          Map(1.5                       -> "a", -0.0 -> "z"),
+          Map(Point(1, 2)               -> 3),
+          Map(Tier.Pro                  -> Point(1, 0)),
           Map(Instant.ofEpochSecond(7L) -> "seven")
         ),
         Msg(
@@ -1248,7 +1337,7 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
           List(Nil, List(1)),
           List(Map.empty, Map("a" -> 0)),
           Map("k" -> Nil, "j" -> List(-1)),
-          Map(0.0 -> "", 2.0 -> "two"),
+          Map(0.0 -> "", 2.0  -> "two"),
           Left(None)
         ),
         Msg(
@@ -1270,7 +1359,7 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
           List(None),
           List(List(0)),
           List(Map("" -> 1)),
-          Map("" -> List(0, 0)),
+          Map(""   -> List(0, 0)),
           Map(-1.0 -> "m"),
           Left(Some(3))
         ),
@@ -1349,12 +1438,14 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
       ),
       test("Google's generated classes parse the codec's Timestamp, Duration and Empty and write them back") {
         ZIO.attemptBlocking {
-          val bytes  = codecOf[Event].encode(Event(Instant.ofEpochSecond(-1L, 999999999L), Duration.ofSeconds(-2L, 999999999L), ()))
-          val fields = UnknownFieldSet.parseFrom(bytes)
+          val bytes = codecOf[Event].encode(
+            Event(Instant.ofEpochSecond(-1L, 999999999L), Duration.ofSeconds(-2L, 999999999L), ())
+          )
+          val fields                           = UnknownFieldSet.parseFrom(bytes)
           def payload(number: Int): ByteString = fields.getField(number).getLengthDelimitedList.get(0)
-          val at     = GoogleTimestamp.parseFrom(payload(1))
-          val took   = GoogleDuration.parseFrom(payload(2))
-          val done   = GoogleEmpty.parseFrom(payload(3))
+          val at                               = GoogleTimestamp.parseFrom(payload(1))
+          val took                             = GoogleDuration.parseFrom(payload(2))
+          val done                             = GoogleEmpty.parseFrom(payload(3))
           assertTrue(
             fields.asMap.keySet.asScala.map(_.intValue).toSet == Set(1, 2, 3),
             at.getSeconds == -1L,
@@ -1387,7 +1478,11 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
       }
     ),
     suite("DynamicValue")(
-      both("a record of a string, a zero, a sequence, a map, a variant and a unit", dynamicRecord, dynamicRecordMessage),
+      both(
+        "a record of a string, a zero, a sequence, a map, a variant and a unit",
+        dynamicRecord,
+        dynamicRecordMessage
+      ),
       both(
         "a sequence of the other primitives",
         dynamicSequence,
@@ -1437,7 +1532,11 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
         codecOf[Chunk[Byte]],
         List(Chunk.empty[Byte], Chunk[Byte](0), Chunk[Byte](1, 2, -1))
       )(chunk => BytesValue.of(ByteString.copyFrom(chunk.toArray)), bytes => BytesValue.parseFrom(bytes)),
-      googleWrapper("Schema[Char] writes UInt32Value", codecOf[Char], List('\u0000', 'A', '\u00e9', '\uffff', '\ud800'))(
+      googleWrapper(
+        "Schema[Char] writes UInt32Value",
+        codecOf[Char],
+        List('\u0000', 'A', '\u00e9', '\uffff', '\ud800')
+      )(
         char => UInt32Value.of(char.toInt),
         bytes => UInt32Value.parseFrom(bytes)
       ),
@@ -1475,14 +1574,34 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
       )
     ),
     suite("the ten integer encodings as a field, a packed element, a map<> key and a map<> value")(
-      intEncoding("int32", ProtobufCodec.int32Codec, FieldDescriptor.Type.INT32, "10 01 10 ff ff ff ff ff ff ff ff ff 01"),
+      intEncoding(
+        "int32",
+        ProtobufCodec.int32Codec,
+        FieldDescriptor.Type.INT32,
+        "10 01 10 ff ff ff ff ff ff ff ff ff 01"
+      ),
       intEncoding("sint32", ProtobufCodec.sint32Codec, FieldDescriptor.Type.SINT32, "10 02 10 01"),
       intEncoding("uint32", ProtobufCodec.uint32Codec, FieldDescriptor.Type.UINT32, "10 01 10 ff ff ff ff 0f"),
       intEncoding("fixed32", ProtobufCodec.fixed32Codec, FieldDescriptor.Type.FIXED32, "15 01 00 00 00 15 ff ff ff ff"),
-      intEncoding("sfixed32", ProtobufCodec.sfixed32Codec, FieldDescriptor.Type.SFIXED32, "15 01 00 00 00 15 ff ff ff ff"),
-      longEncoding("int64", ProtobufCodec.int64Codec, FieldDescriptor.Type.INT64, "10 01 10 ff ff ff ff ff ff ff ff ff 01"),
+      intEncoding(
+        "sfixed32",
+        ProtobufCodec.sfixed32Codec,
+        FieldDescriptor.Type.SFIXED32,
+        "15 01 00 00 00 15 ff ff ff ff"
+      ),
+      longEncoding(
+        "int64",
+        ProtobufCodec.int64Codec,
+        FieldDescriptor.Type.INT64,
+        "10 01 10 ff ff ff ff ff ff ff ff ff 01"
+      ),
       longEncoding("sint64", ProtobufCodec.sint64Codec, FieldDescriptor.Type.SINT64, "10 02 10 01"),
-      longEncoding("uint64", ProtobufCodec.uint64Codec, FieldDescriptor.Type.UINT64, "10 01 10 ff ff ff ff ff ff ff ff ff 01"),
+      longEncoding(
+        "uint64",
+        ProtobufCodec.uint64Codec,
+        FieldDescriptor.Type.UINT64,
+        "10 01 10 ff ff ff ff ff ff ff ff ff 01"
+      ),
       longEncoding(
         "fixed64",
         ProtobufCodec.fixed64Codec,
@@ -1602,7 +1721,19 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
           Msg(F(2, "ints", Rep(1, 2)), F(11, "points", Rep(Msg(F(1, "x", 1))))),
           Msg(F(2, "ints", Rep(3)), F(11, "points", Rep(Msg(F(2, "y", 2)))))
         ),
-        Repeated(Nil, Vector(1, 2, 3), Chunk.empty, Nil, Nil, Array.empty, Nil, Nil, Nil, Nil, List(Point(1, 0), Point(0, 2)))
+        Repeated(
+          Nil,
+          Vector(1, 2, 3),
+          Chunk.empty,
+          Nil,
+          Nil,
+          Array.empty,
+          Nil,
+          Nil,
+          Nil,
+          Nil,
+          List(Point(1, 0), Point(0, 2))
+        )
       ),
       merged(
         "DynamicValue records append their fields",
@@ -1628,7 +1759,19 @@ object ProtobufJavaInteropSpec extends SchemaBaseSpec {
           F(7, "doubles", Rep(2.0)),
           F(8, "tiers", Rep(En("TIER_PRO", 1)))
         ),
-        Repeated(List(true), Vector(1), Chunk(2L), List('a'), List[Short](3), Array(1.5f), List(2.0), List(Tier.Pro), Nil, Nil, Nil),
+        Repeated(
+          List(true),
+          Vector(1),
+          Chunk(2L),
+          List('a'),
+          List[Short](3),
+          Array(1.5f),
+          List(2.0),
+          List(Tier.Pro),
+          Nil,
+          Nil,
+          Nil
+        ),
         "08 01 10 01 18 02 20 61 28 03 35 00 00 c0 3f 39 00 00 00 00 00 00 00 40 40 01"
       ),
       unpacked(

@@ -21,10 +21,9 @@ import zio.blocks.schema.{DynamicValue, PrimitiveValue, Schema}
 import zio.blocks.schema.protobuf.ProtobufTestUtils._
 
 /**
- * NaNs with a payload in every position that a `Float` or a `Double` takes in
- * a message, for the platform specs of design 4.2: `JvmGoldenVectorsSpec`
- * checks that the JVM keeps every bit, and `JsFloatSpec` pins what Scala.js
- * does.
+ * NaNs with a payload in every position that a `Float` or a `Double` takes in a
+ * message, for the platform specs of design 4.2: `JvmGoldenVectorsSpec` checks
+ * that the JVM keeps every bit, and `JsFloatSpec` pins what Scala.js does.
  *
  * The positions cover each way the codec holds a value. A record field and an
  * optional field pass through schema's `Registers` when they are decoded and
@@ -34,8 +33,8 @@ import zio.blocks.schema.protobuf.ProtobufTestUtils._
  *
  * `value` builds its value without varargs (`x :: Nil`, `Array.fill`,
  * `Chunk.single`): on Scala.js the arguments of `Array(x)`, `Vector(x)` or
- * `Chunk(x)` pass through a JavaScript array, where V8 sets the quiet bit of
- * a signaling NaN before any codec sees it (`JsFloatSpec`).
+ * `Chunk(x)` pass through a JavaScript array, where V8 sets the quiet bit of a
+ * signaling NaN before any codec sees it (`JsFloatSpec`).
  */
 object NanPayloads {
 
@@ -96,10 +95,16 @@ object NanPayloads {
     implicit val schema: Schema[DoubleEither] = Schema.derived
   }
 
-  /** `Float | String`, whose members are `string string = 1;` and `float float = 2;`. */
+  /**
+   * `Float | String`, whose members are `string string = 1;` and
+   * `float float = 2;`.
+   */
   val floatUnion: Schema[Float | String] = Schema.derived
 
-  /** `Double | String`, whose members are `string string = 1;` and `double double = 2;`. */
+  /**
+   * `Double | String`, whose members are `string string = 1;` and
+   * `double double = 2;`.
+   */
   val doubleUnion: Schema[Double | String] = Schema.derived
 
   /**
@@ -115,7 +120,9 @@ object NanPayloads {
     bitsOf: A => Int
   )
 
-  /** A position of a `Double`, as `FloatPosition` describes one of a `Float`. */
+  /**
+   * A position of a `Double`, as `FloatPosition` describes one of a `Float`.
+   */
   final case class DoublePosition[A](
     name: String,
     codec: ProtobufCodec[A],

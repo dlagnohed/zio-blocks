@@ -32,24 +32,27 @@ private[protobuf] final class ProtobufReader {
   import ProtobufReader._
   import WireType._
 
-  private[this] var buf: Array[Byte]  = null
-  private[this] var pos: Int          = 0
-  private[this] var limit: Int        = 0
-  private[this] var segNext: Int      = 0
-  private[this] var segEnd: Int       = 0
-  private[this] val frames            = new Array[Int](4 * (MaxDepth + 1))
-  private[this] var depth: Int        = 0
-  private[this] var ranges            = new Array[Int](InitialRanges)
-  private[this] var rangeTop: Int     = 0
-  private[this] val openGroups        = new Array[Int](MaxDepth)
-  private[this] var groupCount: Int   = 0
-  private[this] var charBuf           = new Array[Char](64)
+  private[this] var buf: Array[Byte] = null
+  private[this] var pos: Int         = 0
+  private[this] var limit: Int       = 0
+  private[this] var segNext: Int     = 0
+  private[this] var segEnd: Int      = 0
+  private[this] val frames           = new Array[Int](4 * (MaxDepth + 1))
+  private[this] var depth: Int       = 0
+  private[this] var ranges           = new Array[Int](InitialRanges)
+  private[this] var rangeTop: Int    = 0
+  private[this] val openGroups       = new Array[Int](MaxDepth)
+  private[this] var groupCount: Int  = 0
+  private[this] var charBuf          = new Array[Char](64)
 
   def isInUse: Boolean = buf ne null
 
   def release(): Unit = buf = null
 
-  /** Starts reading the `length` bytes of `bytes` from `offset` as a root message. */
+  /**
+   * Starts reading the `length` bytes of `bytes` from `offset` as a root
+   * message.
+   */
   def reset(bytes: Array[Byte], offset: Int, length: Int): Unit = {
     buf = bytes
     pos = offset
@@ -66,7 +69,10 @@ private[protobuf] final class ProtobufReader {
   /** The number of bytes left in the current range, field or packed run. */
   def remaining: Int = limit - pos
 
-  /** The length of the deferred-range stack's array, for tests of its growth and its shrink in `reset`. */
+  /**
+   * The length of the deferred-range stack's array, for tests of its growth and
+   * its shrink in `reset`.
+   */
   def rangeCapacity: Int = ranges.length
 
   /**
@@ -190,7 +196,10 @@ private[protobuf] final class ProtobufReader {
     bytes
   }
 
-  /** Limits reading to the next `len` bytes, for a packed run, and returns the old limit. */
+  /**
+   * Limits reading to the next `len` bytes, for a packed run, and returns the
+   * old limit.
+   */
   def pushLimit(len: Int): Int = {
     val old = limit
     limit = pos + len
@@ -219,7 +228,10 @@ private[protobuf] final class ProtobufReader {
     base
   }
 
-  /** Records the next `len` bytes under the list head `head` and moves past them. */
+  /**
+   * Records the next `len` bytes under the list head `head` and moves past
+   * them.
+   */
   def addRange(head: Int, len: Int): Unit = {
     val top = rangeTop
     if (top + 3 > ranges.length) growRanges(top + 3)
@@ -232,7 +244,9 @@ private[protobuf] final class ProtobufReader {
     pos = start + len
   }
 
-  /** Forgets the ranges recorded under `head`, as a `oneof` case change does. */
+  /**
+   * Forgets the ranges recorded under `head`, as a `oneof` case change does.
+   */
   def dropRanges(head: Int): Unit = ranges(head) = -1
 
   /**
@@ -278,7 +292,9 @@ private[protobuf] final class ProtobufReader {
     }
   }
 
-  /** Enters an empty message body, for the zero-byte decode of an absent field. */
+  /**
+   * Enters an empty message body, for the zero-byte decode of an absent field.
+   */
   def enterEmpty(): Unit = {
     saveFrame(pos)
     limit = pos

@@ -108,7 +108,10 @@ object ProtobufMergeSpec extends SchemaBaseSpec {
     out.toArray
   }
 
-  /** X_depth of 14.1: X_0 is empty and X_k is `0a <len> X_(k-1) 0a 00`, two occurrences of `next` per level. */
+  /**
+   * X_depth of 14.1: X_0 is empty and X_k is `0a <len> X_(k-1) 0a 00`, two
+   * occurrences of `next` per level.
+   */
   private[this] def chain(depth: Int): Array[Byte] = {
     var body = Array.emptyByteArray
     var idx  = 0

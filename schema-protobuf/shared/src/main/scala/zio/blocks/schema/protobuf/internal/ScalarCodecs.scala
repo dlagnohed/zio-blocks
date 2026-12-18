@@ -22,7 +22,9 @@ import zio.blocks.typeid.TypeId
 import java.time._
 import java.util.{Currency, UUID}
 
-/** The kind of a codec, which decides presence, tags and packing in its parent. */
+/**
+ * The kind of a codec, which decides presence, tags and packing in its parent.
+ */
 private[protobuf] object CodecKind {
   final val Scalar   = 0
   final val Enum     = 1
@@ -35,7 +37,9 @@ private[protobuf] object CodecKind {
 /** What a message field decodes to when it is absent (7.2). */
 private[protobuf] object Absent {
 
-  /** The proto3 zero value of a scalar or enum; the Scala default is ignored. */
+  /**
+   * The proto3 zero value of a scalar or enum; the Scala default is ignored.
+   */
   final val Zero = 0
 
   /** The Scala default, or else the message decoded from zero bytes. */
@@ -44,7 +48,9 @@ private[protobuf] object Absent {
   /** The Scala default, or else `Missing field number N`. */
   final val Missing = 2
 
-  /** The non-singular codec's `end(null)`: `None`, an empty collection or map. */
+  /**
+   * The non-singular codec's `end(null)`: `None`, an empty collection or map.
+   */
   final val End = 3
 }
 
@@ -125,7 +131,9 @@ private[protobuf] abstract class SingularCodec[A] extends ProtobufCodec[A] {
   def isZeroShort(x: Short): Boolean = isZero(x.asInstanceOf[A])
 }
 
-/** A scalar codec: its kind is `Scalar` and its descriptor a `ProtoType.Scalar`. */
+/**
+ * A scalar codec: its kind is `Scalar` and its descriptor a `ProtoType.Scalar`.
+ */
 private[protobuf] abstract class ScalarCodec[A](
   final val wireType: Int,
   scalarName: String,
@@ -413,7 +421,8 @@ private[protobuf] object ScalarCodecs {
     _.toString,
     s => {
       val digits = countDigits(s, s.length)
-      if (digits > MaxBigDigits) ProtobufReader.error(s"Expected a BigInt with at most $MaxBigDigits digits, got $digits")
+      if (digits > MaxBigDigits)
+        ProtobufReader.error(s"Expected a BigInt with at most $MaxBigDigits digits, got $digits")
       BigInt(s)
     }
   )
@@ -512,10 +521,10 @@ private[protobuf] object ScalarCodecs {
    * fraction digits minus the exponent) is from -6177 to 6177.
    */
   private[this] def checkBigDecimal(s: String): Unit = {
-    val len      = s.length
-    var idx      = 0
-    var digits   = 0
-    var fraction = 0
+    val len        = s.length
+    var idx        = 0
+    var digits     = 0
+    var fraction   = 0
     var inFraction = false
     while (idx < len && s.charAt(idx) != 'e' && s.charAt(idx) != 'E') {
       val c = s.charAt(idx)

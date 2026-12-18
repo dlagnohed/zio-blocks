@@ -35,7 +35,9 @@ private[protobuf] object WireType {
   /** The nesting limit of protobuf-java, counting messages and groups. */
   final val MaxDepth = 100
 
-  /** The digit limit of `BigInt` and `BigDecimal` strings (the JSON reader's). */
+  /**
+   * The digit limit of `BigInt` and `BigDecimal` strings (the JSON reader's).
+   */
   final val MaxBigDigits = 307
 
   /** The largest absolute `BigDecimal` scale that decoding accepts. */
@@ -44,7 +46,9 @@ private[protobuf] object WireType {
   /** The tag of field `number` with wire type `wireType`. */
   def tag(number: Int, wireType: Int): Int = (number << 3) | wireType
 
-  /** The varint bytes of the tag of field `number` with wire type `wireType`. */
+  /**
+   * The varint bytes of the tag of field `number` with wire type `wireType`.
+   */
   def tagBytes(number: Int, wireType: Int): Array[Byte] = varint32Bytes(tag(number, wireType))
 
   /** The bytes of `value` as an unsigned 32-bit varint. */

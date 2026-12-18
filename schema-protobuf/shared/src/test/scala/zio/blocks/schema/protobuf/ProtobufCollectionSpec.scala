@@ -78,7 +78,13 @@ object ProtobufCollectionSpec extends SchemaBaseSpec {
     implicit val schema: Schema[Collections] = Schema.derived
   }
 
-  case class Strings(list: List[String], vector: Vector[String], set: Set[String], array: Array[String], chunk: Chunk[String])
+  case class Strings(
+    list: List[String],
+    vector: Vector[String],
+    set: Set[String],
+    array: Array[String],
+    chunk: Chunk[String]
+  )
   object Strings {
     implicit val schema: Schema[Strings] = Schema.derived
   }
@@ -212,7 +218,9 @@ object ProtobufCollectionSpec extends SchemaBaseSpec {
     case other                            => throw new AssertionError(s"not a message: $other")
   }
 
-  /** `tag`, the length of `body` and `body`, for a body of fewer than 128 bytes. */
+  /**
+   * `tag`, the length of `body` and `body`, for a body of fewer than 128 bytes.
+   */
   private[this] def lengthDelimited(tag: String, body: String): String =
     f"$tag ${fromHex(body).length}%02x $body".trim
 
@@ -246,7 +254,15 @@ object ProtobufCollectionSpec extends SchemaBaseSpec {
     suite("repeated fields")(
       test("lists of every primitive are packed, through the specialized codecs") {
         roundTrip(
-          Lists(List(true, false), List(-1, 300), List('a', '\uffff'), List(0, -1), List(1L, Long.MinValue), List(1.5f), List(-0.0)),
+          Lists(
+            List(true, false),
+            List(-1, 300),
+            List('a', '\uffff'),
+            List(0, -1),
+            List(1L, Long.MinValue),
+            List(1.5f),
+            List(-0.0)
+          ),
           listsHex
         ) && roundTrip(noLists, "") &&
         assertTrue(
@@ -298,17 +314,43 @@ object ProtobufCollectionSpec extends SchemaBaseSpec {
         val decoded = codecOf[Collections].decode(codecOf[Collections].encode(value)).toOption.get
         roundTrip(value, "0a 01 01 12 01 02 1a 01 03 22 01 04 2a 01 05 32 01 06 3a 01 07 42 01 08 4a 01 09") &&
         roundTrip(
-          Collections(Nil, Vector.empty, Set.empty, Array.empty, ArraySeq.empty, Chunk.empty, IArray.empty, Nil, Vector.empty),
+          Collections(
+            Nil,
+            Vector.empty,
+            Set.empty,
+            Array.empty,
+            ArraySeq.empty,
+            Chunk.empty,
+            IArray.empty,
+            Nil,
+            Vector.empty
+          ),
           ""
         ) &&
         assertTrue(
           decoded.array.getClass == classOf[Array[Int]],
           decoded.iArray.asInstanceOf[AnyRef].getClass == classOf[Array[Int]]
         ) &&
-        decodes("1a 02 01 01", Collections(Nil, Vector.empty, Set(1), Array.empty, ArraySeq.empty, Chunk.empty, IArray.empty, Nil, Vector.empty))
+        decodes(
+          "1a 02 01 01",
+          Collections(
+            Nil,
+            Vector.empty,
+            Set(1),
+            Array.empty,
+            ArraySeq.empty,
+            Chunk.empty,
+            IArray.empty,
+            Nil,
+            Vector.empty
+          )
+        )
       },
       test("strings and messages are one record per element") {
-        roundTrip(Strings(List("a"), Vector(""), Set("b"), Array("c"), Chunk("d")), "0a 01 61 12 00 1a 01 62 22 01 63 2a 01 64") &&
+        roundTrip(
+          Strings(List("a"), Vector(""), Set("b"), Array("c"), Chunk("d")),
+          "0a 01 61 12 00 1a 01 62 22 01 63 2a 01 64"
+        ) &&
         roundTrip(Points(List(Point(1, 0), Point(0, 0))), "0a 02 08 01 0a 00") &&
         roundTrip(List("x", "y"), "0a 01 78 0a 01 79", codecOf[List[String]])
       },
@@ -400,7 +442,9 @@ object ProtobufCollectionSpec extends SchemaBaseSpec {
       test("a sequence of bytes is repeated bytes") {
         roundTrip(BlobList(List(Array[Byte](1), Array.empty[Byte])), "0a 01 01 0a 00") &&
         assertTrue(
-          fieldsOf(codecOf[BlobList]) == IndexedSeq(FieldDef("blobs", 1, FieldLabel.Repeated, ProtoType.Scalar("bytes")))
+          fieldsOf(codecOf[BlobList]) == IndexedSeq(
+            FieldDef("blobs", 1, FieldLabel.Repeated, ProtoType.Scalar("bytes"))
+          )
         )
       },
       test("bytes longer than the remaining input fail before they are copied") {
@@ -411,12 +455,12 @@ object ProtobufCollectionSpec extends SchemaBaseSpec {
       test("every key that proto3 allows gives a map<> field, whose entries write zero keys and values") {
         val uuid  = UUID.fromString("00000000-0000-0000-0000-000000000001")
         val value = ScalarKeys(
-          Map("a" -> 1),
-          Map(0 -> ""),
-          Map(1L -> 0.5),
-          Map(false -> 0),
-          Map('a' -> 1),
-          Map(uuid -> 0),
+          Map("a"              -> 1),
+          Map(0                -> ""),
+          Map(1L               -> 0.5),
+          Map(false            -> 0),
+          Map('a'              -> 1),
+          Map(uuid             -> 0),
           Map(DayOfWeek.MONDAY -> 0L)
         )
         val hex = "0a 05 0a 01 61 10 01 12 04 08 00 12 00 1a 0b 08 01 11 00 00 00 00 00 00 e0 3f 22 04 08 00 10 00 " +
@@ -473,19 +517,27 @@ object ProtobufCollectionSpec extends SchemaBaseSpec {
           "Expected a char code from 0 to 65535, got 70000",
           ".at(1)"
         ) &&
-        decodeError[Map[String, Point]]("0a 05 0a 01 61 12 00 0a 06 0a 01 62 12 01 08", "Unexpected end of input", """.atKey("b").x""") &&
-        decodeError[Map[Point, Point]]("0a 06 0a 02 08 01 12 00 0a 04 12 02 08 80", "Unexpected end of input", ".at(1).x")
+        decodeError[Map[String, Point]](
+          "0a 05 0a 01 61 12 00 0a 06 0a 01 62 12 01 08",
+          "Unexpected end of input",
+          """.atKey("b").x"""
+        ) &&
+        decodeError[Map[Point, Point]](
+          "0a 06 0a 02 08 01 12 00 0a 04 12 02 08 80",
+          "Unexpected end of input",
+          ".at(1).x"
+        )
       }
     ),
     suite("declared entries")(
       test("every other key gives a repeated field of entry messages that follow 4.3's presence") {
         val value = DeclaredKeys(
-          Map(0.0 -> ""),
-          Map(1.5f -> 0),
-          Map(Chunk[Byte](1) -> 2),
-          Map(Color.Blue -> 1),
-          Map(Point(0, 0) -> 0),
-          Map(Instant.EPOCH -> 1),
+          Map(0.0               -> ""),
+          Map(1.5f              -> 0),
+          Map(Chunk[Byte](1)    -> 2),
+          Map(Color.Blue        -> 1),
+          Map(Point(0, 0)       -> 0),
+          Map(Instant.EPOCH     -> 1),
           Map(Option.empty[Int] -> "x")
         )
         val entries = fieldsOf(codecOf[DeclaredKeys]).map { field =>
@@ -493,7 +545,10 @@ object ProtobufCollectionSpec extends SchemaBaseSpec {
           (field.label, entry.kind, entry.baseName, entry.fields.map(f => (f.name, f.number, f.label)))
         }
         val keyValue = IndexedSeq(("key", 1, FieldLabel.Singular), ("value", 2, FieldLabel.Singular))
-        roundTrip(value, "0a 00 12 05 0d 00 00 c0 3f 1a 05 0a 01 01 10 02 22 04 08 02 10 01 2a 02 0a 00 32 04 0a 00 10 01 3a 05 0a 00 12 01 78") &&
+        roundTrip(
+          value,
+          "0a 00 12 05 0d 00 00 c0 3f 1a 05 0a 01 01 10 02 22 04 08 02 10 01 2a 02 0a 00 32 04 0a 00 10 01 3a 05 0a 00 12 01 78"
+        ) &&
         assertTrue(
           entries == IndexedSeq(
             (FieldLabel.Repeated, MessageKind.Entry, "MapDoubleStringEntry", keyValue),
@@ -523,12 +578,12 @@ object ProtobufCollectionSpec extends SchemaBaseSpec {
         decodes(
           "0a 00 12 00 1a 00 22 00 2a 00 32 00 3a 00",
           DeclaredKeys(
-            Map(0.0 -> ""),
-            Map(0.0f -> 0),
+            Map(0.0               -> ""),
+            Map(0.0f              -> 0),
             Map(Chunk.empty[Byte] -> 0),
-            Map(Color.Red -> 0),
-            Map(Point(0, 0) -> 0),
-            Map(Instant.EPOCH -> 0),
+            Map(Color.Red         -> 0),
+            Map(Point(0, 0)       -> 0),
+            Map(Instant.EPOCH     -> 0),
             Map(Option.empty[Int] -> "")
           )
         )
@@ -536,8 +591,9 @@ object ProtobufCollectionSpec extends SchemaBaseSpec {
     ),
     suite("value wrappers")(
       test("every non-singular value in a singular position is wrapped in a message with one field") {
-        val value = Wrapped(Some(Some(1)), Some(Nil), List(None), List(Nil), List(Map.empty), Map("a" -> Nil), Left(None))
-        val fields = fieldsOf(codecOf[Wrapped])
+        val value =
+          Wrapped(Some(Some(1)), Some(Nil), List(None), List(Nil), List(Map.empty), Map("a" -> Nil), Left(None))
+        val fields         = fieldsOf(codecOf[Wrapped])
         val optionIntValue = messageIn(fields(0).tpe)
         val listIntValue   = messageIn(fields(1).tpe)
         val mapValue       = messageIn(fields(4).tpe)
@@ -604,7 +660,11 @@ object ProtobufCollectionSpec extends SchemaBaseSpec {
             fields(0).tpe == codec.descriptor,
             fields(1).label == FieldLabel.Map(codec.descriptor),
             fields(1).tpe == codec.descriptor
-          ) && roundTrip(IntCollections(List(-1, 1), Map(-1 -> 1)), overriddenHex(minusOne, one, keyTag, valueTag), derived)
+          ) && roundTrip(
+            IntCollections(List(-1, 1), Map(-1 -> 1)),
+            overriddenHex(minusOne, one, keyTag, valueTag),
+            derived
+          )
         }.reduce(_ && _)
       },
       test("each Long encoding applies through $(_.xs.each), $(_.m.eachKey) and $(_.m.eachValue)") {
@@ -617,7 +677,11 @@ object ProtobufCollectionSpec extends SchemaBaseSpec {
             .derive
           val (keyTag, valueTag) = if (fixed) ("09", "11") else ("08", "10")
           assertTrue(name.nonEmpty, fieldsOf(derived)(0).tpe == codec.descriptor) &&
-          roundTrip(LongCollections(List(-1L, 1L), Map(-1L -> 1L)), overriddenHex(minusOne, one, keyTag, valueTag), derived)
+          roundTrip(
+            LongCollections(List(-1L, 1L), Map(-1L -> 1L)),
+            overriddenHex(minusOne, one, keyTag, valueTag),
+            derived
+          )
         }.reduce(_ && _)
       },
       test("an optic override changes only its own position") {
@@ -625,7 +689,11 @@ object ProtobufCollectionSpec extends SchemaBaseSpec {
           .deriving(ProtobufCodecDeriver)
           .instance(IntCollections.keys, ProtobufCodec.sint32Codec)
           .derive
-        roundTrip(IntCollections(List(-1), Map(-1 -> -1)), "0a 0a ff ff ff ff ff ff ff ff ff 01 12 0d 08 01 10 ff ff ff ff ff ff ff ff ff 01", derived)
+        roundTrip(
+          IntCollections(List(-1), Map(-1 -> -1)),
+          "0a 0a ff ff ff ff ff ff ff ff ff 01 12 0d 08 01 10 ff ff ff ff ff ff ff ff ff 01",
+          derived
+        )
       }
     )
   )

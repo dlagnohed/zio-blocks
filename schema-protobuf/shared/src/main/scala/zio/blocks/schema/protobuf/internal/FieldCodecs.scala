@@ -202,7 +202,10 @@ private[protobuf] sealed abstract class RepeatedCodec[C[_]](
   /** Reads one element and adds it to `builder`. */
   protected def add(builder: Any, in: ProtobufReader): Unit
 
-  /** Writes the `size` elements of `x` without tags, as the body of a packed record. */
+  /**
+   * Writes the `size` elements of `x` without tags, as the body of a packed
+   * record.
+   */
   protected def writeElements(x: C[Any], size: Int, out: ProtobufWriter): Unit
 
   /** The collection of the elements added to `builder`. */
@@ -296,7 +299,10 @@ private[protobuf] object RepeatedCodec {
     else new GenericRepeatedCodec[C](typeId, element, classTagOf(typeTag, elementClassTag), constructor, deconstructor)
   }
 
-  /** The `ClassTag` of the primitive type of `typeTag`, or `default` for any other type tag. */
+  /**
+   * The `ClassTag` of the primitive type of `typeTag`, or `default` for any
+   * other type tag.
+   */
   def classTagOf(typeTag: Int, default: ClassTag[?]): ClassTag[Any] = ((typeTag: @switch) match {
     case 1 => ClassTag.Int
     case 2 => ClassTag.Long
@@ -502,8 +508,8 @@ private[protobuf] final class BytesCodec[C[_]](
  * one of the twelve that proto3 allows as a map key), as `repeated <Map>Entry`
  * (4.6). Each entry is a record whose body `entry` reads and writes. A later
  * entry with an equal key replaces the earlier one. An entry's error gets its
- * index (`.at(i)`), except an error of a value whose key came first, which
- * gets `.atKey(k)` with the key as `keyToDynamic` gives it.
+ * index (`.at(i)`), except an error of a value whose key came first, which gets
+ * `.atKey(k)` with the key as `keyToDynamic` gives it.
  */
 private[protobuf] final class MapCodec[M[_, _]](
   private[protobuf] val typeId: TypeId[?],

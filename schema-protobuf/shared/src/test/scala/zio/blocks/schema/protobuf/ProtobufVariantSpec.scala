@@ -42,8 +42,9 @@ object ProtobufVariantSpec extends SchemaBaseSpec {
 
   sealed trait Contact
   object Contact {
-    case class Email(address: String, verified: Boolean)                            extends Contact
-    @Modifier.config("protobuf.field-id", "7") case class Phone(number: String) extends Contact
+    case class Email(address: String, verified: Boolean) extends Contact
+    @Modifier.config("protobuf.field-id", "7")
+    case class Phone(number: String) extends Contact
 
     implicit val schema: Schema[Contact] = Schema.derived
   }
@@ -117,45 +118,51 @@ object ProtobufVariantSpec extends SchemaBaseSpec {
 
   enum Color derives Schema {
     case Red
-    @Modifier.config("protobuf.field-id", "5") case Green
+    @Modifier.config("protobuf.field-id", "5")
+    case Green
     case Blue
   }
 
   enum Method derives Schema {
     case Card(number: String)
-    @Modifier.config("protobuf.field-id", "5") case Cash
+    @Modifier.config("protobuf.field-id", "5")
+    case Cash
     case Transfer(iban: String)
   }
 
   sealed trait Pet
   object Pet {
-    case object Cat                                                   extends Pet
-    @Modifier.config("protobuf.field-id", "9") case object Dog extends Pet
+    case object Cat extends Pet
+    @Modifier.config("protobuf.field-id", "9")
+    case object Dog extends Pet
 
     implicit val schema: Schema[Pet] = Schema.derived
   }
 
   sealed trait Tone
   object Tone {
-    sealed trait Warm   extends Tone
-    case object Red     extends Warm
-    case object Orange  extends Warm
-    sealed trait Cool   extends Tone
-    case object Blue    extends Cool
-    case object Green   extends Cool
+    sealed trait Warm  extends Tone
+    case object Red    extends Warm
+    case object Orange extends Warm
+    sealed trait Cool  extends Tone
+    case object Blue   extends Cool
+    case object Green  extends Cool
 
     implicit val schema: Schema[Tone] = Schema.derived
   }
 
   enum Priority derives Schema {
-    @Modifier.config("protobuf.field-id", "1") case Low
-    @Modifier.config("protobuf.field-id", "0") case Normal
+    @Modifier.config("protobuf.field-id", "1")
+    case Low
+    @Modifier.config("protobuf.field-id", "0")
+    case Normal
     case High
   }
 
   enum Level derives Schema {
     case Off
-    @Modifier.config("protobuf.field-id", "1000") case Max
+    @Modifier.config("protobuf.field-id", "1000")
+    case Max
   }
 
   case class Settings(color: Color, priority: Priority, level: Level, tone: Tone)
@@ -295,14 +302,30 @@ object ProtobufVariantSpec extends SchemaBaseSpec {
       test("an Option of every primitive type tag is an optional field, written also at zero") {
         roundTrip(zeroOptions, zeroOptionsHex) &&
         roundTrip(
-          Options(Some(true), Some(-1: Byte), Some(300: Short), Some(150), Some(-2L), Some(1.0f), Some(-1.5), Some('z'), Some(()), Some("s")),
+          Options(
+            Some(true),
+            Some(-1: Byte),
+            Some(300: Short),
+            Some(150),
+            Some(-2L),
+            Some(1.0f),
+            Some(-1.5),
+            Some('z'),
+            Some(()),
+            Some("s")
+          ),
           someOptionsHex
         ) &&
         roundTrip(Options(None, None, None, None, None, None, None, None, None, None), "") &&
         assertTrue(
           messageOf(codecOf[Options]).fields.forall(_.label == FieldLabel.Optional),
           messageOf(codecOf[Options]).fields.map(_.tpe).take(4) ==
-            IndexedSeq(ProtoType.Scalar("bool"), ProtoType.Scalar("int32"), ProtoType.Scalar("int32"), ProtoType.Scalar("int32")),
+            IndexedSeq(
+              ProtoType.Scalar("bool"),
+              ProtoType.Scalar("int32"),
+              ProtoType.Scalar("int32"),
+              ProtoType.Scalar("int32")
+            ),
           messageOf(codecOf[Options]).fields(8).tpe == ProtoType.Empty,
           codecOf[Option[Int]].kind == CodecKind.Optional,
           codecOf[Option[Int]].fieldLabel == FieldLabel.Optional
@@ -370,7 +393,20 @@ object ProtobufVariantSpec extends SchemaBaseSpec {
         decodeError[Located]("12 01 08", "Unexpected end of input", ".label.when[Present].x")
       },
       test("the last occurrence of an optional scalar wins") {
-        decodes("20 01 20 00", zeroOptions.copy(bool = None, byte = None, short = None, long = None, float = None, double = None, char = None, unit = None, string = None))
+        decodes(
+          "20 01 20 00",
+          zeroOptions.copy(
+            bool = None,
+            byte = None,
+            short = None,
+            long = None,
+            float = None,
+            double = None,
+            char = None,
+            unit = None,
+            string = None
+          )
+        )
       }
     ),
     suite("Either")(
@@ -394,7 +430,11 @@ object ProtobufVariantSpec extends SchemaBaseSpec {
         decodes("0a 04 0a 02 08 01 0a 04 12 02 10 02", Pair(Right(Point(0, 2))))
       },
       test("an error inside a case gets .when[Left] or .when[Right]") {
-        decodeError[Either[Char, String]]("08 f0 a2 04", "Expected a char code from 0 to 65535, got 70000", ".when[Left]") &&
+        decodeError[Either[Char, String]](
+          "08 f0 a2 04",
+          "Expected a char code from 0 to 65535, got 70000",
+          ".when[Left]"
+        ) &&
         decodeError[Pair]("0a 03 12 01 08", "Unexpected end of input", ".e.when[Right].x")
       }
     ),

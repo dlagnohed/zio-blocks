@@ -29,13 +29,18 @@ import scala.util.control.NonFatal
 object ProtobufTestUtils {
   private[this] val codecs = new ConcurrentHashMap[Schema[?], ProtobufCodec[?]]()
 
-  /** The codec that `ProtobufFormat` derives for `schema`, derived once per schema. */
+  /**
+   * The codec that `ProtobufFormat` derives for `schema`, derived once per
+   * schema.
+   */
   def codecOf[A](implicit schema: Schema[A]): ProtobufCodec[A] =
     codecs
       .computeIfAbsent(schema, (s: Schema[?]) => s.derive(ProtobufFormat.deriver))
       .asInstanceOf[ProtobufCodec[A]]
 
-  /** `bytes` as lower-case hex pairs separated by spaces, such as `08 96 01`. */
+  /**
+   * `bytes` as lower-case hex pairs separated by spaces, such as `08 96 01`.
+   */
   def toHex(bytes: Array[Byte]): String = bytes.map(b => f"${b & 0xff}%02x").mkString(" ")
 
   /** The bytes of `hex`, ignoring whitespace. */
@@ -55,9 +60,9 @@ object ProtobufTestUtils {
    * compare; maps and sets use their own equality.
    */
   def equivalent(a: Any, b: Any): Boolean = (a, b) match {
-    case (x: Float, y: Float)                               => floatBits(x) == floatBits(y)
-    case (x: Double, y: Double)                             => doubleBits(x) == doubleBits(y)
-    case (x: Array[?], y: Array[?])                         =>
+    case (x: Float, y: Float)       => floatBits(x) == floatBits(y)
+    case (x: Double, y: Double)     => doubleBits(x) == doubleBits(y)
+    case (x: Array[?], y: Array[?]) =>
       x.getClass == y.getClass && sameElements(x.iterator, y.iterator)
     case (x: collection.Map[?, ?], y: collection.Map[?, ?]) => x == y
     case (x: collection.Set[?], y: collection.Set[?])       => x == y
@@ -75,12 +80,12 @@ object ProtobufTestUtils {
   }
 
   private[this] def seqKind(xs: collection.Seq[?]): String = xs match {
-    case _: List[?]                               => "List"
-    case _: Vector[?]                             => "Vector"
-    case _: zio.blocks.chunk.Chunk[?]             => "Chunk"
-    case _: collection.immutable.ArraySeq[?]      => "ArraySeq"
-    case _: collection.mutable.ArraySeq[?]        => "mutable.ArraySeq"
-    case other                                    => other.getClass.getName
+    case _: List[?]                          => "List"
+    case _: Vector[?]                        => "Vector"
+    case _: zio.blocks.chunk.Chunk[?]        => "Chunk"
+    case _: collection.immutable.ArraySeq[?] => "ArraySeq"
+    case _: collection.mutable.ArraySeq[?]   => "mutable.ArraySeq"
+    case other                               => other.getClass.getName
   }
 
   def floatBits(x: Float): Int = java.lang.Float.floatToRawIntBits(x)
@@ -93,18 +98,27 @@ object ProtobufTestUtils {
     case other                                       => assertNever(s"Expected Right($expected), got $other")
   }
 
-  /** Encodes `value` to `hex` and decodes `hex` to `value`, through arrays and buffers. */
+  /**
+   * Encodes `value` to `hex` and decodes `hex` to `value`, through arrays and
+   * buffers.
+   */
   def roundTrip[A](value: A, hex: String, codec: ProtobufCodec[A]): TestResult =
     roundTrip(value, hex, value, codec)
 
-  /** Encodes `value` to `hex` and decodes `hex` to `decoded`, through arrays and buffers. */
+  /**
+   * Encodes `value` to `hex` and decodes `hex` to `decoded`, through arrays and
+   * buffers.
+   */
   def roundTrip[A](value: A, hex: String, decoded: A, codec: ProtobufCodec[A]): TestResult = {
     val encoded = codec.encode(value)
     assertTrue(toHex(encoded) == normalize(hex)) && encodesIntoBuffer(value, encoded, codec) &&
     decodesEverywhere(encoded, decoded, codec)
   }
 
-  /** Encodes `value` and decodes the bytes back to it, through arrays and buffers. */
+  /**
+   * Encodes `value` and decodes the bytes back to it, through arrays and
+   * buffers.
+   */
   def roundTrip[A](value: A, codec: ProtobufCodec[A]): TestResult = {
     val encoded = codec.encode(value)
     encodesIntoBuffer(value, encoded, codec) && decodesEverywhere(encoded, value, codec)
@@ -115,20 +129,27 @@ object ProtobufTestUtils {
   def roundTrip[A](value: A, hex: String)(implicit schema: Schema[A]): TestResult =
     roundTrip(value, hex, codecOf[A])
 
-  /** Encodes `value` and compares the bytes with `hex`, without decoding them. */
+  /**
+   * Encodes `value` and compares the bytes with `hex`, without decoding them.
+   */
   def encodes[A](value: A, hex: String, codec: ProtobufCodec[A]): TestResult =
     assertTrue(toHex(codec.encode(value)) == normalize(hex))
 
   def encodes[A](value: A, hex: String)(implicit schema: Schema[A]): TestResult = encodes(value, hex, codecOf[A])
 
-  /** Decodes `hex` to `expected`, through an array and heap and direct buffers. */
+  /**
+   * Decodes `hex` to `expected`, through an array and heap and direct buffers.
+   */
   def decodes[A](hex: String, expected: A, codec: ProtobufCodec[A]): TestResult =
     decodesEverywhere(fromHex(hex), expected, codec)
 
   def decodes[A](hex: String, expected: A)(implicit schema: Schema[A]): TestResult =
     decodes(hex, expected, codecOf[A])
 
-  /** Decodes `bytes` to `expected`, through an array and heap and direct buffers. */
+  /**
+   * Decodes `bytes` to `expected`, through an array and heap and direct
+   * buffers.
+   */
   def decodesEverywhere[A](bytes: Array[Byte], expected: A, codec: ProtobufCodec[A]): TestResult = {
     val padded = new Array[Byte](bytes.length + 6)
     System.arraycopy(bytes, 0, padded, 3, bytes.length)
@@ -170,7 +191,10 @@ object ProtobufTestUtils {
   def passedThroughError[A](hex: String, path: String)(call: => Any)(implicit schema: Schema[A]): TestResult =
     passedThroughError(hex, path, codecOf[A])(call)
 
-  /** The message of what `call` throws, or `<class>: (no message)` when it has none (10.1). */
+  /**
+   * The message of what `call` throws, or `<class>: (no message)` when it has
+   * none (10.1).
+   */
   def thrownMessage(call: => Any): Option[String] =
     try {
       call

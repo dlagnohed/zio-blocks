@@ -27,7 +27,10 @@ private[protobuf] object ProtoType {
   /** A scalar type such as `int32` or `string`. */
   final case class Scalar(name: String) extends ProtoType
 
-  /** A well-known type, rendered as `.` + `fullName` and imported from `importPath`. */
+  /**
+   * A well-known type, rendered as `.` + `fullName` and imported from
+   * `importPath`.
+   */
   final case class WellKnown(fullName: String, importPath: String) extends ProtoType
 
   /** A message defined in the generated file. */
@@ -46,7 +49,9 @@ private[protobuf] sealed trait DefRole
 
 private[protobuf] object DefRole {
 
-  /** Records, `oneof` variants, `Either`, enums and the `DynamicValue` family. */
+  /**
+   * Records, `oneof` variants, `Either`, enums and the `DynamicValue` family.
+   */
   case object Type extends DefRole
 
   /** Value wrappers and root wrappers, keyed by the wrapped codec's type. */
@@ -56,7 +61,9 @@ private[protobuf] object DefRole {
   case object Entry extends DefRole
 }
 
-/** What a definition stands for, which the renderer groups definitions by (8.3). */
+/**
+ * What a definition stands for, which the renderer groups definitions by (8.3).
+ */
 private[protobuf] final case class DefKey(typeId: TypeId[?], role: DefRole)
 
 /** The kind of a message definition. */
@@ -99,7 +106,9 @@ private[protobuf] final class MessageDef(val key: DefKey, val kind: MessageKind,
   var oneofMembers: IndexedSeq[FieldDef] = IndexedSeq.empty
 }
 
-/** A value of an enum definition: the Scala case name and the value's number. */
+/**
+ * A value of an enum definition: the Scala case name and the value's number.
+ */
 private[protobuf] final case class EnumValueDef(name: String, number: Int)
 
 /** An enum of the generated file. Equality is identity. */
@@ -137,7 +146,9 @@ private[protobuf] object ProtoModel {
     }
   }
 
-  /** The base name of the value wrapper or root wrapper of a codec of `typeId`. */
+  /**
+   * The base name of the value wrapper or root wrapper of a codec of `typeId`.
+   */
   def wrapperBaseName(typeId: TypeId[?]): String = typeBaseName(typeId) + "Value"
 
   /** The base name of the declared entry message of a map of `typeId`. */

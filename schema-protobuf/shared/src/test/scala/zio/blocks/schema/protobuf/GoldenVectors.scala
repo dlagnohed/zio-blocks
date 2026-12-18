@@ -128,7 +128,7 @@ object GoldenVectors {
 
   sealed trait Tone
   object Tone {
-    sealed trait Warm extends Tone
+    sealed trait Warm  extends Tone
     case object Red    extends Warm
     case object Orange extends Warm
     case object Blue   extends Tone
@@ -138,8 +138,10 @@ object GoldenVectors {
 
   enum Op derives Schema {
     case Minus
-    @Modifier.config("protobuf.field-id", "-1") case `+`
-    @Modifier.config("protobuf.field-id", "-2147483648") case `-`
+    @Modifier.config("protobuf.field-id", "-1")
+    case `+`
+    @Modifier.config("protobuf.field-id", "-2147483648")
+    case `-`
   }
 
   case class Ops(ops: List[Op])
@@ -252,7 +254,10 @@ object GoldenVectors {
     implicit val schema: Schema[DynamicFields] = Schema.derived
   }
 
-  /** The schema of the union `Int | String`, whose members are `string string = 1;` and `int32 int = 2;`. */
+  /**
+   * The schema of the union `Int | String`, whose members are
+   * `string string = 1;` and `int32 int = 2;`.
+   */
   val unionSchema: Schema[Int | String] = Schema.derived
 
   private[this] def vector[A](name: String, value: A, hex: String)(implicit schema: Schema[A]): GoldenVector[A] =
@@ -419,7 +424,10 @@ object GoldenVectors {
     )
   )
 
-  /** 0, 1, -1, min and max in an `IntField` written with `codec`; `hexes` are their bytes, in that order. */
+  /**
+   * 0, 1, -1, min and max in an `IntField` written with `codec`; `hexes` are
+   * their bytes, in that order.
+   */
   private[this] def intEncoding(name: String, codec: ProtobufCodec[Int], hexes: List[String]): List[GoldenVector[?]] = {
     val fieldCodec = IntField.schema.derive(ProtobufCodecDeriver.withInstance[Int](codec))
     List(0, 1, -1, Int.MinValue, Int.MaxValue).zip(hexes).map { case (value, hex) =>
@@ -427,8 +435,15 @@ object GoldenVectors {
     }
   }
 
-  /** 0, 1, -1, min and max in a `LongField` written with `codec`; `hexes` are their bytes, in that order. */
-  private[this] def longEncoding(name: String, codec: ProtobufCodec[Long], hexes: List[String]): List[GoldenVector[?]] = {
+  /**
+   * 0, 1, -1, min and max in a `LongField` written with `codec`; `hexes` are
+   * their bytes, in that order.
+   */
+  private[this] def longEncoding(
+    name: String,
+    codec: ProtobufCodec[Long],
+    hexes: List[String]
+  ): List[GoldenVector[?]] = {
     val fieldCodec = LongField.schema.derive(ProtobufCodecDeriver.withInstance[Long](codec))
     List(0L, 1L, -1L, Long.MinValue, Long.MaxValue).zip(hexes).map { case (value, hex) =>
       GoldenVector(s"$name field $value", LongField(value), fieldCodec, hex, LongField(value))
@@ -538,7 +553,10 @@ object GoldenVectors {
     vector("Chunk[Byte] root empty", Chunk.empty[Byte], "")
   )
 
-  /** `map<>` fields, whose entries write zero keys and values, and declared entries, which do not. */
+  /**
+   * `map<>` fields, whose entries write zero keys and values, and declared
+   * entries, which do not.
+   */
   val maps: List[GoldenVector[?]] = List(
     vector("StringMap", StringMap(Map("a" -> 1)), "0a 05 0a 01 61 10 01"),
     vector("StringMap zero value", StringMap(Map("a" -> 0)), "0a 05 0a 01 61 10 00"),
@@ -552,7 +570,10 @@ object GoldenVectors {
     vector("Map[String, Int] root", Map("k" -> 1), "0a 05 0a 01 6b 10 01")
   )
 
-  /** Enums, flattened, with the negative numbers of review NIT 2 written as 10-byte `int32` varints. */
+  /**
+   * Enums, flattened, with the negative numbers of review NIT 2 written as
+   * 10-byte `int32` varints.
+   */
   val enums: List[GoldenVector[?]] = List(
     vector("Color root Red", Color.Red, ""),
     vector("Color root Green", Color.Green, "08 01"),
@@ -615,12 +636,19 @@ object GoldenVectors {
     vector("Shape.Circle(0)", Shape.Circle(0.0): Shape, "0a 00")
   )
 
-  /** `tag`, the length of `body` and `body`, for a body of fewer than 128 bytes. */
+  /**
+   * `tag`, the length of `body` and `body`, for a body of fewer than 128 bytes.
+   */
   private[this] def lengthDelimited(tag: String, body: String): String =
     f"$tag ${ProtobufTestUtils.fromHex(body).length}%02x $body".trim
 
   private[this] val intEncodings: List[(String, ProtobufCodec[Int], String, List[String])] = List(
-    ("int32", ProtobufCodec.int32Codec, "08", List("00", "01", minusOne32, "80 80 80 80 f8 ff ff ff ff 01", "ff ff ff ff 07")),
+    (
+      "int32",
+      ProtobufCodec.int32Codec,
+      "08",
+      List("00", "01", minusOne32, "80 80 80 80 f8 ff ff ff ff 01", "ff ff ff ff 07")
+    ),
     ("sint32", ProtobufCodec.sint32Codec, "08", List("00", "02", "01", "ff ff ff ff 0f", "fe ff ff ff 0f")),
     ("uint32", ProtobufCodec.uint32Codec, "08", List("00", "01", "ff ff ff ff 0f", "80 80 80 80 08", "ff ff ff ff 07")),
     (
@@ -655,7 +683,10 @@ object GoldenVectors {
     )
   )
 
-  /** Each of the ten integer encodings as a packed repeated element, holding 0, 1, -1, min and max. */
+  /**
+   * Each of the ten integer encodings as a packed repeated element, holding 0,
+   * 1, -1, min and max.
+   */
   val integerElements: List[GoldenVector[?]] =
     intEncodings.map { case (name, codec, _, values) =>
       GoldenVector(
@@ -796,7 +827,11 @@ object GoldenVectors {
       primitive(PrimitiveValue.OffsetTime(OffsetTime.of(10, 15, 30, 0, ZoneOffset.ofHours(-5)))),
       "b2 01 0e 31 30 3a 31 35 3a 33 30 2d 30 35 3a 30 30"
     ),
-    dynamic("DynamicValue Period", primitive(PrimitiveValue.Period(Period.of(1, 2, 3))), "ba 01 07 50 31 59 32 4d 33 44"),
+    dynamic(
+      "DynamicValue Period",
+      primitive(PrimitiveValue.Period(Period.of(1, 2, 3))),
+      "ba 01 07 50 31 59 32 4d 33 44"
+    ),
     dynamic("DynamicValue Year 0", primitive(PrimitiveValue.Year(Year.of(0))), "c0 01 00"),
     dynamic("DynamicValue Year 2024", primitive(PrimitiveValue.Year(Year.of(2024))), "c0 01 e8 0f"),
     dynamic(
@@ -810,7 +845,11 @@ object GoldenVectors {
       "d2 01 0c 45 75 72 6f 70 65 2f 50 61 72 69 73"
     ),
     dynamic("DynamicValue ZoneOffset UTC", primitive(PrimitiveValue.ZoneOffset(ZoneOffset.UTC)), "d8 01 00"),
-    dynamic("DynamicValue ZoneOffset +01:00", primitive(PrimitiveValue.ZoneOffset(ZoneOffset.ofHours(1))), "d8 01 90 1c"),
+    dynamic(
+      "DynamicValue ZoneOffset +01:00",
+      primitive(PrimitiveValue.ZoneOffset(ZoneOffset.ofHours(1))),
+      "d8 01 90 1c"
+    ),
     dynamic(
       "DynamicValue ZonedDateTime",
       primitive(
@@ -818,7 +857,11 @@ object GoldenVectors {
       ),
       "e2 01 27 32 30 32 34 2d 30 32 2d 32 39 54 31 30 3a 31 35 3a 33 30 2b 30 31 3a 30 30 5b 45 75 72 6f 70 65 2f 50 61 72 69 73 5d"
     ),
-    dynamic("DynamicValue Currency", primitive(PrimitiveValue.Currency(Currency.getInstance("EUR"))), "ea 01 03 45 55 52"),
+    dynamic(
+      "DynamicValue Currency",
+      primitive(PrimitiveValue.Currency(Currency.getInstance("EUR"))),
+      "ea 01 03 45 55 52"
+    ),
     dynamic(
       "DynamicValue UUID",
       primitive(PrimitiveValue.UUID(UUID.fromString("123e4567-e89b-12d3-a456-426614174000"))),
@@ -826,7 +869,11 @@ object GoldenVectors {
     ),
     dynamic("DynamicValue Record empty", DynamicValue.Record.empty, "fa 01 00"),
     dynamic("DynamicValue Record", DynamicValue.Record("a" -> int(1)), "fa 01 09 0a 07 0a 01 61 12 02 28 01"),
-    dynamic("DynamicValue Record empty name", DynamicValue.Record("" -> DynamicValue.Null), "fa 01 07 0a 05 12 03 9a 02 00"),
+    dynamic(
+      "DynamicValue Record empty name",
+      DynamicValue.Record("" -> DynamicValue.Null),
+      "fa 01 07 0a 05 12 03 9a 02 00"
+    ),
     dynamic(
       "DynamicValue Record order and duplicates",
       DynamicValue.Record("b" -> int(1), "a" -> int(2), "b" -> int(3)),
@@ -874,7 +921,7 @@ object GoldenVectors {
         DynamicValue.Null,
         Some(DynamicValue.unit),
         List(int(1), DynamicValue.Null),
-        Map("k" -> primitive(PrimitiveValue.Boolean(false))),
+        Map("k"    -> primitive(PrimitiveValue.Boolean(false))),
         Map(int(2) -> 3)
       ),
       "0a 03 9a 02 00 12 02 0a 00 1a 02 28 01 1a 03 9a 02 00 22 07 0a 01 6b 12 02 10 00 2a 06 0a 02 28 02 10 03"

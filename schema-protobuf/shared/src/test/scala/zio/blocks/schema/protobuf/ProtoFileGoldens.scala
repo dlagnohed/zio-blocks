@@ -68,7 +68,9 @@ object ProtoFileGoldens {
     }
   }
 
-  /** Roots that are not messages of the file, each in its root wrapper (4.1). */
+  /**
+   * Roots that are not messages of the file, each in its root wrapper (4.1).
+   */
   object Roots {
     case class Point(x: Int, y: Int)
     object Point {
@@ -113,7 +115,10 @@ object ProtoFileGoldens {
     }
   }
 
-  /** Union types: one at the root, and two in one file, which become `Union` and `Union2`. */
+  /**
+   * Union types: one at the root, and two in one file, which become `Union` and
+   * `Union2`.
+   */
   object Unions {
     val union: Schema[Int | String] = Schema.derived
 
@@ -174,7 +179,10 @@ object ProtoFileGoldens {
     }
   }
 
-  /** The example of 8.3, derived with the `sint32` override of `customer.billing.zip`. */
+  /**
+   * The example of 8.3, derived with the `sint32` override of
+   * `customer.billing.zip`.
+   */
   object DedupOverride {
     case class Address(zip: Int)
     object Address {
@@ -196,7 +204,10 @@ object ProtoFileGoldens {
       Order.schema.deriving(ProtobufCodecDeriver).instance(Order.customerZip, ProtobufCodec.sint32Codec).derive
   }
 
-  /** The example of 8.3 without the override: both `Customer` codecs fall into one class. */
+  /**
+   * The example of 8.3 without the override: both `Customer` codecs fall into
+   * one class.
+   */
   object DedupPlain {
     case class Address(zip: Int)
 
@@ -208,7 +219,10 @@ object ProtoFileGoldens {
     }
   }
 
-  /** A root wrapper and a value wrapper of `Option[Node]`, which share one `OptionNodeValue` (8.3). */
+  /**
+   * A root wrapper and a value wrapper of `Option[Node]`, which share one
+   * `OptionNodeValue` (8.3).
+   */
   object SharedWrapper {
     case class Node(next: List[Option[Node]])
     object Node {
@@ -216,7 +230,10 @@ object ProtoFileGoldens {
     }
   }
 
-  /** A recursive variant that is derived once per field and per re-entry (9.5), merged into one message. */
+  /**
+   * A recursive variant that is derived once per field and per re-entry (9.5),
+   * merged into one message.
+   */
   object Rederived {
     sealed trait Expr
     object Expr {
@@ -239,7 +256,10 @@ object ProtoFileGoldens {
     }
   }
 
-  /** `Timestamp` in every position: a field, `optional`, `repeated` and a `map<>` value. */
+  /**
+   * `Timestamp` in every position: a field, `optional`, `repeated` and a
+   * `map<>` value.
+   */
   object TimestampImport {
     case class Stamped(at: Instant, maybe: Option[Instant], all: List[Instant], byName: Map[String, Instant])
     object Stamped {
@@ -269,7 +289,10 @@ object ProtoFileGoldens {
     }
   }
 
-  /** Field names and a message name that are keywords of the proto language (8.2). */
+  /**
+   * Field names and a message name that are keywords of the proto language
+   * (8.2).
+   */
   object Keywords {
     case class Optional(value: Int)
 
@@ -295,7 +318,10 @@ object ProtoFileGoldens {
     }
   }
 
-  /** Names that are equal after `SnakeCase`, including the second name's JSON name and the first suffix. */
+  /**
+   * Names that are equal after `SnakeCase`, including the second name's JSON
+   * name and the first suffix.
+   */
   object ExactClash {
     case class Clash(fooBar: Int, foo_bar: Int, fooBar2: Int)
     object Clash {
@@ -365,7 +391,10 @@ object ProtoFileGoldens {
     }
   }
 
-  /** A second `Red` whose first suffix, `COLOR_RED_2`, has the PascalCase key of `COLOR_RED2`. */
+  /**
+   * A second `Red` whose first suffix, `COLOR_RED_2`, has the PascalCase key of
+   * `COLOR_RED2`.
+   */
   object PascalSuffix {
     sealed trait Color
     object Color {
@@ -390,7 +419,10 @@ object ProtoFileGoldens {
     }
   }
 
-  /** Cases whose parts differ only in leading underscores, which protoc's key ignores. */
+  /**
+   * Cases whose parts differ only in leading underscores, which protoc's key
+   * ignores.
+   */
   object LeadingUnderscore {
     enum Color derives Schema {
       case _Foo, Foo
@@ -404,21 +436,31 @@ object ProtoFileGoldens {
     }
   }
 
-  /** Case names with no ASCII letter or digit, numbered -1 and `Int.MinValue`. */
+  /**
+   * Case names with no ASCII letter or digit, numbered -1 and `Int.MinValue`.
+   */
   object NegativeNumbers {
     enum Op derives Schema {
       case Minus
-      @Modifier.config("protobuf.field-id", "-1") case `+`
-      @Modifier.config("protobuf.field-id", "-2147483648") case `-`
+      @Modifier.config("protobuf.field-id", "-1")
+      case `+`
+      @Modifier.config("protobuf.field-id", "-2147483648")
+      case `-`
     }
   }
 
-  /** The value numbered 0 comes first, then the others in declaration order (5.2). */
+  /**
+   * The value numbered 0 comes first, then the others in declaration order
+   * (5.2).
+   */
   object EnumNumbers {
     enum Level {
-      @Modifier.config("protobuf.field-id", "1") case Low
-      @Modifier.config("protobuf.field-id", "0") case Unknown
-      @Modifier.config("protobuf.field-id", "7") case High
+      @Modifier.config("protobuf.field-id", "1")
+      case Low
+      @Modifier.config("protobuf.field-id", "0")
+      case Unknown
+      @Modifier.config("protobuf.field-id", "7")
+      case High
     }
 
     case class Gauge(level: Level, levels: List[Level])
@@ -427,7 +469,10 @@ object ProtoFileGoldens {
     }
   }
 
-  /** A message named like a value of an enum that comes later: the value takes the suffix. */
+  /**
+   * A message named like a value of an enum that comes later: the value takes
+   * the suffix.
+   */
   object SharedTable {
     case class COLOR_RED(x: Int)
 
@@ -441,7 +486,10 @@ object ProtoFileGoldens {
     }
   }
 
-  /** Two enums named `Tier`: the second is `Tier2`, and its values take the prefix of its final name. */
+  /**
+   * Two enums named `Tier`: the second is `Tier2`, and its values take the
+   * prefix of its final name.
+   */
   object EnumRenamed {
     object Old {
       enum Tier {
@@ -461,7 +509,10 @@ object ProtoFileGoldens {
     }
   }
 
-  /** A user type that comes first takes the name `DynamicRecord`, so the family's message is `DynamicRecord2`. */
+  /**
+   * A user type that comes first takes the name `DynamicRecord`, so the
+   * family's message is `DynamicRecord2`.
+   */
   object FamilyNames {
     case class DynamicRecord(x: Int)
 
@@ -471,7 +522,10 @@ object ProtoFileGoldens {
     }
   }
 
-  /** Types named like the messages the generator makes, which never merge with them. */
+  /**
+   * Types named like the messages the generator makes, which never merge with
+   * them.
+   */
   object GeneratedNames {
     case class IntValue(value: Int)
 
@@ -483,7 +537,10 @@ object ProtoFileGoldens {
     }
   }
 
-  /** Backticked names with spaces, symbols, non-ASCII letters and leading digits. */
+  /**
+   * Backticked names with spaces, symbols, non-ASCII letters and leading
+   * digits.
+   */
   object Backticks {
     case class `Weird Type`(x: Int)
 
@@ -508,7 +565,10 @@ object ProtoFileGoldens {
     }
   }
 
-  /** The entry type `CacheEntry` of `cache` would hide the top-level `CacheEntry`. */
+  /**
+   * The entry type `CacheEntry` of `cache` would hide the top-level
+   * `CacheEntry`.
+   */
   object CacheMap {
     case class CacheEntry(hits: Int)
 
@@ -556,7 +616,10 @@ object ProtoFileGoldens {
     }
   }
 
-  /** A `map<>` field whose entry type would be the declared entry of another field. */
+  /**
+   * A `map<>` field whose entry type would be the declared entry of another
+   * field.
+   */
   object MixedMaps {
     case class Mixed(byDouble: Map[Double, String], mapDoubleString: Map[String, Int])
     object Mixed {
@@ -574,7 +637,10 @@ object ProtoFileGoldens {
     }
   }
 
-  /** A message named like the entry type of its own `map<>` field, which it refers to. */
+  /**
+   * A message named like the entry type of its own `map<>` field, which it
+   * refers to.
+   */
   object SelfEntry {
     case class FooEntry(foo: Map[String, Int], next: Option[FooEntry])
     object FooEntry {
@@ -582,7 +648,10 @@ object ProtoFileGoldens {
     }
   }
 
-  /** The same name, but the message does not refer to itself, so nothing is hidden. */
+  /**
+   * The same name, but the message does not refer to itself, so nothing is
+   * hidden.
+   */
   object PlainEntry {
     case class FooEntry(foo: Map[String, Int])
     object FooEntry {
@@ -590,7 +659,10 @@ object ProtoFileGoldens {
     }
   }
 
-  /** An entry type hides names only inside its own message: `A` does not refer to `ScoresEntry`. */
+  /**
+   * An entry type hides names only inside its own message: `A` does not refer
+   * to `ScoresEntry`.
+   */
   object OtherScope {
     case class ScoresEntry(n: Int)
 
@@ -602,7 +674,10 @@ object ProtoFileGoldens {
     }
   }
 
-  /** A `Timestamp` field next to a field named `google`, for packages with a `google` segment. */
+  /**
+   * A `Timestamp` field next to a field named `google`, for packages with a
+   * `google` segment.
+   */
   object GooglePackage {
     case class Shipment(google: String, at: Instant)
     object Shipment {

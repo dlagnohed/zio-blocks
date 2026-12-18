@@ -47,9 +47,8 @@ import scala.util.control.NonFatal
  * [[zio.blocks.schema.SchemaError]] for the first problem found: an expectation
  * mismatch with a message and the path to the value that failed, such as
  * `Unexpected end of input at: .celsius`. Unknown fields are skipped. The
- * `encode` methods do not validate the value: they throw only what the
- * schema's bindings throw, and, for a `ByteBuffer`, what `ByteBuffer#put`
- * throws.
+ * `encode` methods do not validate the value: they throw only what the schema's
+ * bindings throw, and, for a `ByteBuffer`, what `ByteBuffer#put` throws.
  *
  * {{{
  * import zio.blocks.schema._
@@ -71,7 +70,10 @@ import scala.util.control.NonFatal
  */
 abstract class ProtobufCodec[A] private[protobuf] () extends BinaryCodec[A] {
 
-  /** The kind of the codec (`CodecKind`), which decides presence, tags and packing in its parent. */
+  /**
+   * The kind of the codec (`CodecKind`), which decides presence, tags and
+   * packing in its parent.
+   */
   private[protobuf] def kind: Int
 
   /** The type the codec reads and writes, which names its definitions. */
@@ -86,7 +88,10 @@ abstract class ProtobufCodec[A] private[protobuf] () extends BinaryCodec[A] {
   /** What a field of this codec decodes to when it is absent (`Absent`). */
   private[protobuf] def absentRule: Int
 
-  /** Whether the codec is a message of the generated file, so it is the root message itself. */
+  /**
+   * Whether the codec is a message of the generated file, so it is the root
+   * message itself.
+   */
   private[protobuf] def isRootMessage: Boolean = false
 
   /**
@@ -110,8 +115,8 @@ abstract class ProtobufCodec[A] private[protobuf] () extends BinaryCodec[A] {
 
   /**
    * Decodes a value from all of `input`, or returns `Left` with the first
-   * problem found. An empty input gives the value of a message whose fields
-   * are all absent.
+   * problem found. An empty input gives the value of a message whose fields are
+   * all absent.
    *
    * {{{
    * ProtobufCodec.int32Codec.decode(Array[Byte](0x08, 0x05)) // Right(5)
@@ -131,9 +136,9 @@ abstract class ProtobufCodec[A] private[protobuf] () extends BinaryCodec[A] {
   }
 
   /**
-   * Decodes a value from the bytes between the buffer's position and its
-   * limit. A buffer with an accessible array (`hasArray`) is read in place and
-   * keeps its position; any other buffer, such as a direct or read-only one, is
+   * Decodes a value from the bytes between the buffer's position and its limit.
+   * A buffer with an accessible array (`hasArray`) is read in place and keeps
+   * its position; any other buffer, such as a direct or read-only one, is
    * copied first, which moves its position to its limit.
    *
    * {{{
@@ -229,12 +234,12 @@ abstract class ProtobufCodec[A] private[protobuf] () extends BinaryCodec[A] {
    *
    * Fields keep their numbers and declaration order, with names in
    * `snake_case`, and enum values take their enum's name as a prefix, as in
-   * `TIER_FREE = 0`. A name that would clash in protoc gets a suffix: `2`,
-   * `3`, ... after the name of a message or an enum, and `_2`, `_3`, ... after
-   * the name of a field or an enum value. A type is written once when all its
-   * uses have the same bytes. When an override changes the encoding inside one
-   * use, such as `$(_.customer.billing.zip)`, the uses get messages of their
-   * own, named like other clashes (`Customer` and `Customer2`).
+   * `TIER_FREE = 0`. A name that would clash in protoc gets a suffix: `2`, `3`,
+   * ... after the name of a message or an enum, and `_2`, `_3`, ... after the
+   * name of a field or an enum value. A type is written once when all its uses
+   * have the same bytes. When an override changes the encoding inside one use,
+   * such as `$(_.customer.billing.zip)`, the uses get messages of their own,
+   * named like other clashes (`Customer` and `Customer2`).
    *
    * {{{
    * import zio.blocks.schema._
@@ -315,8 +320,8 @@ object ProtobufCodec {
 
   /**
    * An `Int` as `int32`, the default: a varint of 1 to 5 bytes for a
-   * non-negative value and 10 bytes for a negative one, as protobuf-java
-   * writes it.
+   * non-negative value and 10 bytes for a negative one, as protobuf-java writes
+   * it.
    *
    * {{{
    * ProtobufCodec.int32Codec.encode(-1).length // 11
@@ -336,26 +341,38 @@ object ProtobufCodec {
 
   /**
    * An `Int` as `uint32`: a varint of the value's 32 bits read as unsigned, so
-   * a negative `Int` stands for a value from 2^31 to 2^32 - 1 and takes 5 bytes.
+   * a negative `Int` stands for a value from 2^31 to 2^32 - 1 and takes 5
+   * bytes.
    */
   val uint32Codec: ProtobufCodec[Int] = ScalarCodecs.uint32
 
-  /** An `Int` as `fixed32`: its 32 bits, little-endian, read as unsigned by other languages. */
+  /**
+   * An `Int` as `fixed32`: its 32 bits, little-endian, read as unsigned by
+   * other languages.
+   */
   val fixed32Codec: ProtobufCodec[Int] = ScalarCodecs.fixed32
 
   /** An `Int` as `sfixed32`: its 32 bits, little-endian, read as signed. */
   val sfixed32Codec: ProtobufCodec[Int] = ScalarCodecs.sfixed32
 
-  /** A `Long` as `int64`, the default: a varint of 1 to 10 bytes, 10 for a negative value. */
+  /**
+   * A `Long` as `int64`, the default: a varint of 1 to 10 bytes, 10 for a
+   * negative value.
+   */
   val int64Codec: ProtobufCodec[Long] = ScalarCodecs.int64
 
-  /** A `Long` as `sint64`: a ZigZag varint, so small negative values are short. */
+  /**
+   * A `Long` as `sint64`: a ZigZag varint, so small negative values are short.
+   */
   val sint64Codec: ProtobufCodec[Long] = ScalarCodecs.sint64
 
   /** A `Long` as `uint64`: a varint of the value's 64 bits read as unsigned. */
   val uint64Codec: ProtobufCodec[Long] = ScalarCodecs.uint64
 
-  /** A `Long` as `fixed64`: its 64 bits, little-endian, read as unsigned by other languages. */
+  /**
+   * A `Long` as `fixed64`: its 64 bits, little-endian, read as unsigned by
+   * other languages.
+   */
   val fixed64Codec: ProtobufCodec[Long] = ScalarCodecs.fixed64
 
   /** A `Long` as `sfixed64`: its 64 bits, little-endian, read as signed. */
@@ -367,7 +384,9 @@ object ProtobufCodec {
     case _                     => throw new ProtobufCodecError(span :: Nil, messageOf(error))
   }
 
-  /** The message of `error`, or `<class>: (no message)` when it has none (10.1). */
+  /**
+   * The message of `error`, or `<class>: (no message)` when it has none (10.1).
+   */
   private[protobuf] def messageOf(error: Throwable): String = {
     val message = error.getMessage
     if (message eq null) s"${error.getClass.getName}: (no message)"
