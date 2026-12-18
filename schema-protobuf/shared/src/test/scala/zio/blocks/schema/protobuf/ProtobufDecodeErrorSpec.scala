@@ -189,6 +189,18 @@ object ProtobufDecodeErrorSpec extends SchemaBaseSpec {
         decodes(string("0a", "1E+6177"), BigDecimal("1E+6177")) &&
         decodes(string("0a", "-1.5E+6178"), BigDecimal("-1.5E+6178")) &&
         decodes("0a b3 02 " + "31 " * 307, BigDecimal("1" * 307))
+      },
+      test("the digit limits count non-ASCII digits, which BigInteger and BigDecimal parse") {
+        val nine    = "ef bc 99 " // U+FF19 FULLWIDTH DIGIT NINE
+        val message = "Expected a BigDecimal with at most 307 digits and a scale from -6177 to 6177"
+        decodeError[BigInt]("0a b0 09 " + nine * 400, "Expected a BigInt with at most 307 digits, got 400", ".") &&
+        decodeError[BigDecimal]("0a 9c 07 " + nine * 308, message, ".") &&
+        decodeError[BigDecimal](string("0a", "1e\uff16\uff11\uff17\uff18"), message, ".") &&
+        decodeError[Payload](
+          "0a b3 09 5a b0 09 " + nine * 400,
+          "Expected a BigInt with at most 307 digits, got 400",
+          ".value"
+        )
       }
     ),
     suite("structure")(

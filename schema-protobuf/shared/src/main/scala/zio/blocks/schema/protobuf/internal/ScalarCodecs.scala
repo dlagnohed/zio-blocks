@@ -504,13 +504,16 @@ private[protobuf] object ScalarCodecs {
 
   val uuid: StringEncodedCodec[UUID] = new StringEncodedCodec[UUID](TypeId.uuid, _.toString, UUID.fromString(_))
 
-  /** The number of ASCII digits in the first `end` characters of `s`. */
+  /**
+   * The number of decimal digits in the first `end` characters of `s`. A digit
+   * is every character that `Character.isDigit` accepts, such as U+FF19
+   * FULLWIDTH DIGIT NINE, because `java.math.BigInteger` parses all of them.
+   */
   private[this] def countDigits(s: String, end: Int): Int = {
     var digits = 0
     var idx    = 0
     while (idx < end) {
-      val c = s.charAt(idx)
-      if (c >= '0' && c <= '9') digits += 1
+      if (Character.isDigit(s.charAt(idx))) digits += 1
       idx += 1
     }
     digits
@@ -518,7 +521,9 @@ private[protobuf] object ScalarCodecs {
 
   /**
    * Fails unless `s` has at most 307 mantissa digits and its scale (the
-   * fraction digits minus the exponent) is from -6177 to 6177.
+   * fraction digits minus the exponent) is from -6177 to 6177. Digits are
+   * counted and the exponent is read as `java.math.BigDecimal` parses them, so
+   * every character that `Character.isDigit` accepts is a digit.
    */
   private[this] def checkBigDecimal(s: String): Unit = {
     val len        = s.length
@@ -528,7 +533,7 @@ private[protobuf] object ScalarCodecs {
     var inFraction = false
     while (idx < len && s.charAt(idx) != 'e' && s.charAt(idx) != 'E') {
       val c = s.charAt(idx)
-      if (c >= '0' && c <= '9') {
+      if (Character.isDigit(c)) {
         digits += 1
         if (inFraction) fraction += 1
       } else if (c == '.') inFraction = true
@@ -543,8 +548,8 @@ private[protobuf] object ScalarCodecs {
         idx += 1
       }
       while (idx < len) {
-        val c = s.charAt(idx)
-        if (c >= '0' && c <= '9' && exponent < 100000000000L) exponent = exponent * 10 + (c - '0')
+        val digit = Character.digit(s.charAt(idx), 10)
+        if (digit >= 0 && exponent < 100000000000L) exponent = exponent * 10 + digit
         idx += 1
       }
       if (negative) exponent = -exponent
