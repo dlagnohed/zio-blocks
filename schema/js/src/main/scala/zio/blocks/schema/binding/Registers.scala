@@ -215,7 +215,7 @@ class Registers private (userRegister: RegisterOffset) {
    */
   @inline
   def setFloat(offset: RegisterOffset, value: Float): Unit = {
-    val bits = java.lang.Float.floatToIntBits(value)
+    val bits = java.lang.Float.floatToRawIntBits(value)
     val idx  = RegisterOffset.getBytes(offset)
     if (idx + 3 >= this.bytes.length) growBytes(idx)
     val bytes = this.bytes
@@ -231,7 +231,7 @@ class Registers private (userRegister: RegisterOffset) {
    */
   @inline
   def setDouble(offset: RegisterOffset, value: Double): Unit = {
-    val bits = java.lang.Double.doubleToLongBits(value)
+    val bits = java.lang.Double.doubleToRawLongBits(value)
     val idx  = RegisterOffset.getBytes(offset)
     if (idx + 7 >= this.bytes.length) growBytes(idx)
     val bytes = this.bytes
