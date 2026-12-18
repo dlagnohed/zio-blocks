@@ -24,20 +24,15 @@ import zio.test._
 
 /**
  * What Scala.js does with NaN payloads (design 4.2), as measured with
- * Scala.js 1.23.0 on Node 26.15.0 and this module's test linker, which runs
- * without the optimizer. The JVM keeps every bit everywhere
+ * Scala.js 1.23.0 on Node 26.15.0 and 24.12.0 and this module's test linker,
+ * which runs without the optimizer. The JVM keeps every bit everywhere
  * (`JvmGoldenVectorsSpec`).
  *
- *   - The codec keeps a payload where it moves the value as a value: a
- *     top-level `Float` or `Double` and the elements of repeated fields when
- *     it decodes, and also map entries, `oneof` and `Either` members and
- *     `DynamicValue` primitives when it encodes. A `Float` lives in a JS
- *     number, and the conversion sets the quiet bit, so the signaling NaN
- *     `0x7f800001` comes back as `0x7fc00001`. A `Double` keeps every bit.
- *   - The payload is lost where the codec keeps the value in a primitive
- *     register of schema's `Registers`, whose Scala.js implementation stores
- *     the canonical NaN (a known bug in schema 0.0.58; `NanPayloads` lists the
- *     positions).
+ *   - The codec keeps the payload of a NaN in every position that
+ *     `NanPayloads` lists, when it decodes and when it encodes.
+ *   - A `Float` lives in a JS number, and the conversion sets the quiet bit,
+ *     so the signaling NaN `0x7f800001` comes back as `0x7fc00001`. A `Double`
+ *     keeps every bit.
  *   - Outside the codec, V8 sets the quiet bit of a signaling NaN that it
  *     stores in a JavaScript array of numbers, which Scala.js creates for the
  *     arguments of `Array(x)`, `Vector(x)` and `Chunk(x)`.
@@ -56,38 +51,26 @@ object JsFloatSpec extends SchemaBaseSpec {
   /** The `Double` with the raw bits `bits`, built at run time. */
   @noinline private[this] def doubleOf(bits: Long): Double = java.lang.Double.longBitsToDouble(bits)
 
-  /** What Scala.js keeps of the `Float` NaN `bits`: the canonical NaN through registers, else `bits` made quiet. */
-  private[this] def keptFloat(bits: Int, throughRegisters: Boolean): Int =
-    if (throughRegisters) CanonicalFloat else bits | 0x00400000
-
-  /** What Scala.js keeps of the `Double` NaN `bits`: the canonical NaN through registers, else every bit. */
-  private[this] def keptDouble(bits: Long, throughRegisters: Boolean): Long =
-    if (throughRegisters) CanonicalDouble else bits
-
-  private[this] def behaviour(decodesInRegisters: Boolean, encodesFromRegisters: Boolean): String =
-    (if (decodesInRegisters) "decodes to the canonical NaN" else "decodes the payload") + " and " +
-      (if (encodesFromRegisters) "encodes the canonical NaN" else "encodes the payload")
+  /** What Scala.js keeps of the `Float` NaN `bits`: its payload, with the quiet bit set. */
+  private[this] def keptFloat(bits: Int): Int = bits | 0x00400000
 
   private[this] def floatPosition[A](position: FloatPosition[A]): Spec[Any, Nothing] =
-    test(s"${position.name} ${behaviour(position.decodesInRegisters, position.encodesFromRegisters)}") {
+    test(s"${position.name} keeps the payload of a quiet NaN and makes a signaling NaN quiet") {
       List(QuietFloat, SignalingFloat).map { bits =>
-        val decoded = keptFloat(bits, position.decodesInRegisters)
-        val encoded = keptFloat(bits, position.encodesFromRegisters)
+        val kept = keptFloat(bits)
         assertTrue(
-          position.codec.decode(fromHex(position.hex(bits))).map(position.bitsOf) == Right(decoded),
-          toHex(position.codec.encode(position.value(floatOf(bits)))) == normalize(position.hex(encoded))
+          position.codec.decode(fromHex(position.hex(bits))).map(position.bitsOf) == Right(kept),
+          toHex(position.codec.encode(position.value(floatOf(bits)))) == normalize(position.hex(kept))
         )
       }.reduce(_ && _)
     }
 
   private[this] def doublePosition[A](position: DoublePosition[A]): Spec[Any, Nothing] =
-    test(s"${position.name} ${behaviour(position.decodesInRegisters, position.encodesFromRegisters)}") {
+    test(s"${position.name} keeps every bit of a quiet and a signaling NaN") {
       List(QuietDouble, SignalingDouble).map { bits =>
-        val decoded = keptDouble(bits, position.decodesInRegisters)
-        val encoded = keptDouble(bits, position.encodesFromRegisters)
         assertTrue(
-          position.codec.decode(fromHex(position.hex(bits))).map(position.bitsOf) == Right(decoded),
-          toHex(position.codec.encode(position.value(doubleOf(bits)))) == normalize(position.hex(encoded))
+          position.codec.decode(fromHex(position.hex(bits))).map(position.bitsOf) == Right(bits),
+          toHex(position.codec.encode(position.value(doubleOf(bits)))) == normalize(position.hex(bits))
         )
       }.reduce(_ && _)
     }

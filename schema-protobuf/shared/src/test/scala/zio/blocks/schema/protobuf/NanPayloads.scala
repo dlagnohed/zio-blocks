@@ -26,14 +26,11 @@ import zio.blocks.schema.protobuf.ProtobufTestUtils._
  * checks that the JVM keeps every bit, and `JsFloatSpec` pins what Scala.js
  * does.
  *
- * Scala.js loses a payload where the codec keeps the value in a primitive
- * register of schema's `Registers`, because their Scala.js implementation
- * stores `floatToIntBits` and `doubleToLongBits`, which give the canonical NaN
- * (a known bug in schema 0.0.58). `decodesInRegisters` says whether decoding
- * the position goes through such a register, and `encodesFromRegisters`
- * whether encoding does: a record or an optional is taken apart into
- * registers before it is written, while map entries, `oneof` and `Either`
- * members and `DynamicValue` primitives are written straight from the value.
+ * The positions cover each way the codec holds a value. A record field and an
+ * optional field pass through schema's `Registers` when they are decoded and
+ * when they are encoded; a map entry, an `Either` or union member and a
+ * `DynamicValue` primitive pass through them only when decoded; a top-level
+ * value and the elements of repeated fields never do.
  *
  * `value` builds its value without varargs (`x :: Nil`, `Array.fill`,
  * `Chunk.single`): on Scala.js the arguments of `Array(x)`, `Vector(x)` or
@@ -48,17 +45,11 @@ object NanPayloads {
   /** A signaling `Float` NaN with the payload 1. */
   final val SignalingFloat = 0x7f800001
 
-  /** The raw bits of `Float.NaN`, the canonical quiet NaN. */
-  final val CanonicalFloat = 0x7fc00000
-
   /** A quiet `Double` NaN with the payload 1. */
   final val QuietDouble = 0x7ff8000000000001L
 
   /** A signaling `Double` NaN with the payload 1. */
   final val SignalingDouble = 0x7ff0000000000001L
-
-  /** The raw bits of `Double.NaN`, the canonical quiet NaN. */
-  final val CanonicalDouble = 0x7ff8000000000000L
 
   case class Fields(f: Float, d: Double)
   object Fields {
@@ -121,9 +112,7 @@ object NanPayloads {
     codec: ProtobufCodec[A],
     hex: Int => String,
     value: Float => A,
-    bitsOf: A => Int,
-    decodesInRegisters: Boolean,
-    encodesFromRegisters: Boolean
+    bitsOf: A => Int
   )
 
   /** A position of a `Double`, as `FloatPosition` describes one of a `Float`. */
@@ -132,9 +121,7 @@ object NanPayloads {
     codec: ProtobufCodec[A],
     hex: Long => String,
     value: Double => A,
-    bitsOf: A => Long,
-    decodesInRegisters: Boolean,
-    encodesFromRegisters: Boolean
+    bitsOf: A => Long
   )
 
   /** The 4 bytes of `bits`, little-endian, as hex. */
@@ -147,69 +134,55 @@ object NanPayloads {
     throw new AssertionError(s"Expected $kind, got $value")
 
   val floatPositions: List[FloatPosition[?]] = List(
-    FloatPosition[Float]("a top-level Float", codecOf[Float], b => s"0d ${le32(b)}", f => f, floatBits, false, false),
+    FloatPosition[Float]("a top-level Float", codecOf[Float], b => s"0d ${le32(b)}", f => f, floatBits),
     FloatPosition[Fields](
       "a record field",
       codecOf[Fields],
       b => s"0d ${le32(b)}",
       Fields(_, 0.0),
-      v => floatBits(v.f),
-      true,
-      true
+      v => floatBits(v.f)
     ),
     FloatPosition[Optionals](
       "an optional field",
       codecOf[Optionals],
       b => s"0d ${le32(b)}",
       f => Optionals(Some(f), None),
-      v => floatBits(v.f.getOrElse(unexpected("Some", None))),
-      true,
-      true
+      v => floatBits(v.f.getOrElse(unexpected("Some", None)))
     ),
     FloatPosition[Lists](
       "an element of a List",
       codecOf[Lists],
       b => s"0a 04 ${le32(b)}",
       f => Lists(f :: Nil, Nil),
-      v => floatBits(v.f.head),
-      false,
-      false
+      v => floatBits(v.f.head)
     ),
     FloatPosition[Arrays](
       "an element of an Array",
       codecOf[Arrays],
       b => s"0a 04 ${le32(b)}",
       f => Arrays(Array.fill(1)(f), Array.empty),
-      v => floatBits(v.f(0)),
-      false,
-      false
+      v => floatBits(v.f(0))
     ),
     FloatPosition[Chunks](
       "an element of a Chunk",
       codecOf[Chunks],
       b => s"0a 04 ${le32(b)}",
       f => Chunks(Chunk.single(f), Chunk.empty),
-      v => floatBits(v.f(0)),
-      false,
-      false
+      v => floatBits(v.f(0))
     ),
     FloatPosition[MapValues](
       "a map<> value",
       codecOf[MapValues],
       b => s"0a 08 0a 01 6b 15 ${le32(b)}",
       f => MapValues(Map("k" -> f), Map.empty),
-      v => floatBits(v.f("k")),
-      true,
-      false
+      v => floatBits(v.f("k"))
     ),
     FloatPosition[MapKeys](
       "the key of a declared entry",
       codecOf[MapKeys],
       b => s"0a 08 0d ${le32(b)} 12 01 76",
       f => MapKeys(Map(f -> "v"), Map.empty),
-      v => floatBits(v.f.head._1),
-      true,
-      false
+      v => floatBits(v.f.head._1)
     ),
     FloatPosition[FloatEither](
       "an Either member",
@@ -220,9 +193,7 @@ object NanPayloads {
         v.e match {
           case Left(f) => floatBits(f)
           case other   => unexpected("Left", other)
-        },
-      true,
-      false
+        }
     ),
     FloatPosition[Float | String](
       "a union member",
@@ -232,9 +203,7 @@ object NanPayloads {
       {
         case f: Float => floatBits(f)
         case other    => unexpected("a Float", other)
-      },
-      true,
-      false
+      }
     ),
     FloatPosition[DynamicValue](
       "a DynamicValue primitive",
@@ -244,76 +213,60 @@ object NanPayloads {
       {
         case DynamicValue.Primitive(PrimitiveValue.Float(f)) => floatBits(f)
         case other                                           => unexpected("a Float primitive", other)
-      },
-      true,
-      false
+      }
     )
   )
 
   val doublePositions: List[DoublePosition[?]] = List(
-    DoublePosition[Double]("a top-level Double", codecOf[Double], b => s"09 ${le64(b)}", d => d, doubleBits, false, false),
+    DoublePosition[Double]("a top-level Double", codecOf[Double], b => s"09 ${le64(b)}", d => d, doubleBits),
     DoublePosition[Fields](
       "a record field",
       codecOf[Fields],
       b => s"11 ${le64(b)}",
       Fields(0.0f, _),
-      v => doubleBits(v.d),
-      true,
-      true
+      v => doubleBits(v.d)
     ),
     DoublePosition[Optionals](
       "an optional field",
       codecOf[Optionals],
       b => s"11 ${le64(b)}",
       d => Optionals(None, Some(d)),
-      v => doubleBits(v.d.getOrElse(unexpected("Some", None))),
-      true,
-      true
+      v => doubleBits(v.d.getOrElse(unexpected("Some", None)))
     ),
     DoublePosition[Lists](
       "an element of a List",
       codecOf[Lists],
       b => s"12 08 ${le64(b)}",
       d => Lists(Nil, d :: Nil),
-      v => doubleBits(v.d.head),
-      false,
-      false
+      v => doubleBits(v.d.head)
     ),
     DoublePosition[Arrays](
       "an element of an Array",
       codecOf[Arrays],
       b => s"12 08 ${le64(b)}",
       d => Arrays(Array.empty, Array.fill(1)(d)),
-      v => doubleBits(v.d(0)),
-      false,
-      false
+      v => doubleBits(v.d(0))
     ),
     DoublePosition[Chunks](
       "an element of a Chunk",
       codecOf[Chunks],
       b => s"12 08 ${le64(b)}",
       d => Chunks(Chunk.empty, Chunk.single(d)),
-      v => doubleBits(v.d(0)),
-      false,
-      false
+      v => doubleBits(v.d(0))
     ),
     DoublePosition[MapValues](
       "a map<> value",
       codecOf[MapValues],
       b => s"12 0c 0a 01 6b 11 ${le64(b)}",
       d => MapValues(Map.empty, Map("k" -> d)),
-      v => doubleBits(v.d("k")),
-      true,
-      false
+      v => doubleBits(v.d("k"))
     ),
     DoublePosition[MapKeys](
       "the key of a declared entry",
       codecOf[MapKeys],
       b => s"12 0c 09 ${le64(b)} 12 01 76",
       d => MapKeys(Map.empty, Map(d -> "v")),
-      v => doubleBits(v.d.head._1),
-      true,
-      false
+      v => doubleBits(v.d.head._1)
     ),
     DoublePosition[DoubleEither](
       "an Either member",
@@ -324,9 +277,7 @@ object NanPayloads {
         v.e match {
           case Left(d) => doubleBits(d)
           case other   => unexpected("Left", other)
-        },
-      true,
-      false
+        }
     ),
     DoublePosition[Double | String](
       "a union member",
@@ -336,9 +287,7 @@ object NanPayloads {
       {
         case d: Double => doubleBits(d)
         case other     => unexpected("a Double", other)
-      },
-      true,
-      false
+      }
     ),
     DoublePosition[DynamicValue](
       "a DynamicValue primitive",
@@ -348,9 +297,7 @@ object NanPayloads {
       {
         case DynamicValue.Primitive(PrimitiveValue.Double(d)) => doubleBits(d)
         case other                                            => unexpected("a Double primitive", other)
-      },
-      true,
-      false
+      }
     )
   )
 }

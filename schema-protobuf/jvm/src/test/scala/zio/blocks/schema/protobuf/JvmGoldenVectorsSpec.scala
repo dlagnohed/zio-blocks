@@ -26,7 +26,7 @@ import zio.test._
 /**
  * The golden vectors of NaNs with a payload, quiet and signaling, which the
  * JVM keeps bit for bit in every position, as protobuf-java does (design
- * 4.2). Scala.js keeps them only in some positions (`JsFloatSpec`), so the
+ * 4.2). Scala.js makes a signaling `Float` NaN quiet (`JsFloatSpec`), so the
  * shared `GoldenVectors` hold only the canonical NaN.
  */
 object JvmGoldenVectorsSpec extends SchemaBaseSpec {
