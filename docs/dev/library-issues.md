@@ -17757,6 +17757,82 @@ object Repro {
 
 **Suggested fix.** Build the class name from the type's simple name plus its arguments' simple names with non-identifier characters dropped (or add an optional `className` to `ExtensionBlock`), then `escapeName` it. Add a test with `TypeRef.list(...)`.
 
+### schema (Scala 3): a singleton `enum` case gets the enum's term annotations and loses its own
+
+Found 2026-12-16 while designing `schema-protobuf` (branch `feat/schema-protobuf`, based on `main` at `5813850d`). Verified on 0.0.58, and re-run on 2026-12-18 with the same output. `SchemaCompanionVersionSpecific.scala` is unchanged since `v0.0.58`.
+
+**Summary.** For a Scala 3 `enum` case without parameters (`case Red`), `Schema.derived` builds the case's term modifiers from the *enum's* annotations:
+
+- Every singleton case gets the enum's `Modifier.Term` annotations.
+- The case's own term-only annotations are dropped. This was run for `@Modifier.rename`; `alias`, `transient`, `encodeTransient` and `id` take the same code path.
+- The case's `@Modifier.config` survives only on the case's `Reflect` (`case.value.modifiers`).
+
+Cases with parameters, sealed-trait case objects and case classes are not affected. As a result:
+
+- The JSON codec ignores `@Modifier.rename` on a singleton enum case.
+- A codec that reads `Modifier.config` from case terms does not see the case's key, and sees the enum's instead.
+
+**Reproduction** (`scala-cli run Repro.scala`):
+
+```scala
+//> using scala 3.9.0
+//> using dep dev.zio::zio-blocks-schema:0.0.58
+import zio.blocks.schema._
+import zio.blocks.schema.json.JsonFormat
+
+@Modifier.config("on.enum", "x")
+enum Color derives Schema {
+  @Modifier.config("on.case", "red") case Red
+  @Modifier.rename("GREEN") case Green
+  @Modifier.rename("RGB") case Mix(r: Int)
+}
+
+object Repro {
+  def main(args: Array[String]): Unit = {
+    Schema[Color].reflect.asVariant.get.cases.foreach { c =>
+      println(s"${c.name}: term=${c.modifiers.mkString(",")} | case reflect=${c.value.modifiers.mkString(",")}")
+    }
+    val codec = Schema[Color].derive(JsonFormat)
+    println(new String(codec.encode(Color.Green), "UTF-8"))
+    println(new String(codec.encode(Color.Mix(1)), "UTF-8"))
+  }
+}
+// Red: term=config(on.enum,x) | case reflect=config(on.case,red)
+// Green: term=config(on.enum,x) | case reflect=
+// Mix: term=rename(RGB) | case reflect=
+// {"Green":{}}
+// {"RGB":{"r":1}}
+```
+
+**Expected.** Each case keeps its own annotations, as `Mix` does:
+
+```
+Red: term=config(on.case,red) | case reflect=config(on.case,red)
+Green: term=rename(GREEN) | case reflect=
+Mix: term=rename(RGB) | case reflect=
+{"GREEN":{}}
+{"RGB":{"r":1}}
+```
+
+**Root cause.** In `schema/shared/src/main/scala-3/zio/blocks/schema/SchemaCompanionVersionSpecific.scala`:
+
+- `deriveSchemaForSealedTraitOrAbstractClassOrUnion` collects case-term annotations from `sTpe.typeSymbol.annotations` (`:1393`). For a singleton enum case, `directSubTypes` returns `Ref(symbol).tpe`, a `TermRef` whose `typeSymbol` is the enum class, so it reads the enum's annotations.
+- The case's own annotations are on its term symbol. `modifiers(tpe)` (`:402-413`) reads that symbol for enum values (`:405`) but keeps only `Modifier.Reflect` (`:408`), so the case's term-only annotations are lost.
+
+**Impact.**
+
+- Term-only annotations on singleton enum cases (`rename`, `alias`, `transient`, `encodeTransient`, `id`) reach no codec, because the schema does not hold them.
+- Every `Modifier.Term` annotation on the enum type, `Modifier.config` included, is copied to every singleton case's term.
+- In `schema-protobuf` this turns a type-level `protobuf.field-id` into the number of every singleton case. With two or more such cases, derivation fails with a duplicate-number error. In an enum that also has cases with parameters, a lone singleton case silently takes the number. The module's reference page documents it as a known bug in 0.0.58.
+
+**Test gap.** `SchemaVersionSpecificSpec` ("derives schema for Scala 3 enums using 'derives' keyword", `schema/shared/src/test/scala-3/zio/blocks/schema/SchemaVersionSpecificSpec.scala:620-646`) checks the case *values'* modifiers of singleton cases, and only with `config`. No test checks the case *terms'* modifiers, a term-only annotation on a singleton case, or an annotated enum type next to singleton cases.
+
+**Suggested fix.** For enum values, read case-term annotations from `sTpe.termSymbol`, as `modifiers(tpe)` and `doc(tpe)` already do (`if (isEnumValue(sTpe)) sTpe.termSymbol else sTpe.typeSymbol`). Add Scala 3 tests:
+
+- `rename` on a singleton case, through the JSON codec
+- `config` on a singleton case, as a term modifier
+- an annotated enum whose singleton cases must not inherit the annotation
+
 ## Usability traps
 
 These behave as designed but surprise users. Each should at least be documented where users meet it.
@@ -23174,6 +23250,55 @@ object SpmcRetainsTaken {
 
 **Suggested fix.** Document it on `docs/reference/ringbuffer/spmc.mdx` (which describes "stale" slots but not the retention); optionally switch to the JCTools SPMC design, where the consumer that wins the index CAS clears the slot and the producer waits for it.
 
+### schema: `DerivationBuilder#modifier(optic, Modifier.config(...))` puts the config on the field's type, not on the field
+
+Found 2026-12-16 while designing `schema-protobuf` (branch `feat/schema-protobuf`, based on `main` at `5813850d`). `DerivationBuilder.scala` is the same at `v0.0.58`. Verified by running against 0.0.58.
+
+**Summary.** `Modifier.config` is both a `Modifier.Term` and a `Modifier.Reflect`. `DerivationBuilder#modifier(optic, modifier)` matches `Modifier.Reflect` first, so the config is attached to the node the optic points at, which is the field's *type*, not the field. Codecs that read `config` keys from field terms never see it:
+
+- `schema-xml`'s `xml.attribute`
+- `schema-protobuf`'s `protobuf.field-id`
+
+The form that names the parent type and the field works.
+
+**Reproduction** (`scala-cli run Repro.scala`):
+
+```scala
+//> using scala 3.9.0
+//> using dep dev.zio::zio-blocks-schema-xml:0.0.58
+import zio.blocks.schema._
+import zio.blocks.schema.xml.XmlCodecDeriver
+import zio.blocks.typeid.TypeId
+
+final case class Sensor(id: String, reading: Double)
+object Sensor extends CompanionOptics[Sensor] {
+  implicit val schema: Schema[Sensor] = Schema.derived
+  val id: Lens[Sensor, String]        = $(_.id)
+}
+
+object Repro {
+  def main(args: Array[String]): Unit = {
+    val attr    = Modifier.config("xml.attribute", "")
+    val byOptic = Sensor.schema.deriving(XmlCodecDeriver).modifier(Sensor.id, attr).derive
+    val byName  = Sensor.schema.deriving(XmlCodecDeriver).modifier(TypeId.of[Sensor], "id", attr).derive
+    println(byOptic.encodeToString(Sensor("s1", 21.5)))
+    println(byName.encodeToString(Sensor("s1", 21.5)))
+  }
+}
+// <Sensor><id>s1</id><reading>21.5</reading></Sensor>
+// <Sensor id="s1"><reading>21.5</reading></Sensor>
+```
+
+**Expected.** Both lines print `<Sensor id="s1"><reading>21.5</reading></Sensor>`, or the optic form documents that `config` goes to the type.
+
+**Root cause.** `schema/shared/src/main/scala/zio/blocks/schema/derive/DerivationBuilder.scala:183-186`: `case mr: Modifier.Reflect` comes before `case mt: Modifier.Term`, and `Modifier.config` extends both (`Modifier.scala:156`).
+
+**Impact.** The optic form, which the docs show for `Modifier.rename`, silently does nothing for field-level `config` keys. The `schema-protobuf` reference page and the `config` section of `modifier.md` point to the form that names the parent type and the field.
+
+**Test gap.** No test applies `Modifier.config` through an optic that ends in a field and checks the field's term modifiers.
+
+**Suggested fix.** When the optic ends in a field or case and the modifier is a `Modifier.Term`, add it as a term override, as the `Term` branch already does. Alternatively, document the routing in the Scaladoc of `modifier(optic, ...)` and point to `modifier(typeId, termName, ...)`.
+
 ## Test and CI
 
 ### Flaky streams test: `unfoldAsync - reset invalidates a stale completion and restarts from initial state`
@@ -23571,3 +23696,61 @@ The negative tests hid it. Each did `val compiles = typeChecks("""...""")` and `
 **Test gap.** The negative tests asserted only `!typeChecks(...)`, which passes for any compile error, including ones unrelated to the macro. No test covered abstract type members, applied type parameters or `IsNominalIntersection` with a type-parameter member.
 
 **Fix.** In #1826: `isNominal` accepts a `TypeRef` only when its symbol is a class, trait, object or enum (`isClassDef`) or an opaque type, follows aliases, and widens and dealiases a `TermRef` (`x.type` is nominal when `x`'s type is, so `pair.type` for `val pair: Pair[Int]` with `type Pair[X] = (X, X)` still works). Both macros share it. Two differences from Scala 2 remain: `x.type` for a value of an intersection type (`x: A & B`) is rejected on Scala 3 and accepted on Scala 2, and `lit.type` for `final val lit = 1` is accepted on Scala 3 and rejected on Scala 2 (as before this fix). The negative tests now assert the macro's own error message with `typeCheckErrors` (with an explicit `List[Error]` type, which also avoids the cyclic reference on 3.10, where `-experimental` is still on), and cover abstract type members, applied type parameters, the singleton type of a parameter's value and `IsNominalIntersection`, plus Scala 3 positives for an opaque type, an alias, an object singleton and the singleton types of a `Pair[Int]` and a `String` value. A shared `IsNominalTypeSpec` test checks the bare type parameter on Scala 2 and 3.
+
+### schema (Scala.js): `Registers.setFloat` and `setDouble` lose NaN payloads
+
+Found 2026-12-18 while testing `schema-protobuf` against protobuf-java (branch `feat/schema-protobuf`, based on `main` at `5813850d`). `schema/js/src/main/scala/zio/blocks/schema/binding/Registers.scala` has the same lines at `v0.0.58`. Verified by running against 0.0.58 on the JVM and on Scala.js 1.23.0 (Node 26.15.0), and re-run on 2026-12-18 with the same output. Fixed on the same branch (see Fix).
+
+**Summary.** On Scala.js, `Registers.setFloat` and `Registers.setDouble` store `java.lang.Float.floatToIntBits` and `java.lang.Double.doubleToLongBits` of the value. Those methods return the canonical NaN for every NaN, so a NaN loses its payload on its way through the registers. The JVM implementation stores the raw bits (`ByteArrayAccess`, a little-endian `VarHandle`), so the two platforms disagree. Everything that builds or takes apart a record through its binding is affected, such as `Schema#fromDynamicValue`.
+
+**Reproduction** (`Repro.scala`; `scala-cli run Repro.scala --js --js-version 1.23.0 --js-cli-version 1.23.0` on Scala.js, `scala-cli run Repro.scala` on the JVM):
+
+```scala
+//> using scala 3.9.0
+//> using dep dev.zio::zio-blocks-schema::0.0.58
+
+import zio.blocks.schema._
+import zio.blocks.schema.binding.{RegisterOffset, Registers}
+
+case class Reading(value: Double)
+object Reading {
+  implicit val schema: Schema[Reading] = Schema.derived
+}
+
+@main def repro(): Unit = {
+  // The bits come from a string so that the Scala.js optimizer cannot fold them into a constant.
+  val nan = java.lang.Double.longBitsToDouble(java.lang.Long.parseUnsignedLong("7ff8000000000001", 16))
+  def bits(x: Double): String = java.lang.Long.toHexString(java.lang.Double.doubleToRawLongBits(x))
+
+  val regs = Registers(RegisterOffset(doubles = 1))
+  regs.setDouble(0L, nan)
+  println(s"value:     ${bits(nan)}")
+  println(s"registers: ${bits(regs.getDouble(0L))}")
+
+  // Any binding that goes through Registers loses the payload, such as a record built from a DynamicValue.
+  val dynamic = DynamicValue.Record("value" -> DynamicValue.Primitive(PrimitiveValue.Double(nan)))
+  println(s"record:    ${Reading.schema.fromDynamicValue(dynamic).map(r => bits(r.value))}")
+}
+// Scala.js:
+// value:     7ff8000000000001
+// registers: 7ff8000000000000
+// record:    Right(7ff8000000000000)
+// JVM:
+// value:     7ff8000000000001
+// registers: 7ff8000000000001
+// record:    Right(7ff8000000000001)
+```
+
+**Expected.** Scala.js prints what the JVM prints: the registers and the record keep `7ff8000000000001`.
+
+**Root cause.** `schema/js/src/main/scala/zio/blocks/schema/binding/Registers.scala:218` (`setFloat`: `val bits = java.lang.Float.floatToIntBits(value)`) and `:234` (`setDouble`: `val bits = java.lang.Double.doubleToLongBits(value)`). Both methods collapse every NaN to `0x7fc00000` or `0x7ff8000000000000`, while their raw variants keep the bits. The getters (`:108` and `:118`) use `intBitsToFloat` and `longBitsToDouble`, which keep them.
+
+**Impact.**
+
+- A `Float` or `Double` NaN that passes through `Registers` on Scala.js loses its payload, so one schema decodes the same bytes to different values on the JVM and on Scala.js.
+- In `schema-protobuf` on Scala.js, before the fix, record fields and optional values decoded and encoded the canonical NaN, and map keys and values, `oneof` and `Either` members and `DynamicValue` primitives decoded to it, while the JVM and protobuf-java keep the payload. A top-level value and repeated elements kept it, because they do not pass through the registers.
+- From the source, every derived record binding stores its primitive fields in `Registers`, so another binary codec on Scala.js whose format can carry a NaN payload, such as MessagePack, should lose it in record fields the same way. This was not run.
+
+**Test gap.** `RegistersSpec` ("set and get floats" and "set and get doubles", `schema/shared/src/test/scala/zio/blocks/schema/binding/RegistersSpec.scala:70-81`) stores only `1.0f` and `1.0` and compares them with `equalTo`, which cannot tell NaN encodings apart.
+
+**Fix.** On the branch `feat/schema-protobuf`, in its own commit `fix(schema): keep NaN payloads in Scala.js Registers`, so that it can become a separate PR: `setFloat` and `setDouble` use `java.lang.Float.floatToRawIntBits` and `java.lang.Double.doubleToRawLongBits`. `RegistersSpec` gains "set and get floats keep the raw bits of a NaN with a payload" and "set and get doubles keep the raw bits of a NaN with a payload", which store a quiet NaN with payload 1, built at run time from a string so that the Scala.js optimizer cannot fold it, and compare the raw bits. Without the fix both fail on Scala.js (`2143289344 was not equal to 2143289345` and `9221120237041090560 was not equal to 9221120237041090561`); with it they pass on Scala.js and on the JVM, and `schema-protobuf`'s `JsFloatSpec` shows every position keeping the payload, on Node 26.15.0, 24.12.0 and 24.24.0. A signaling `Float` NaN still becomes quiet on Scala.js, where a `Float` is a JS number: that comes from the platform, not from the registers. The PR is added here when it is opened.
