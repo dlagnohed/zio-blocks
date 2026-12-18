@@ -40,16 +40,17 @@ object Person {
 }
 
 // Derive codecs for any format:
-val jsonCodec    = Schema[Person].derive(JsonFormat)        // JSON
-val avroCodec    = Schema[Person].derive(AvroFormat)        // Avro
-val toonCodec    = Schema[Person].derive(ToonFormat)        // TOON (LLM-optimized)
-val msgpackCodec = Schema[Person].derive(MessagePackFormat) // MessagePack
-val thriftCodec  = Schema[Person].derive(ThriftFormat)      // Thrift
+val jsonCodec     = Schema[Person].derive(JsonFormat)        // JSON
+val avroCodec     = Schema[Person].derive(AvroFormat)        // Avro
+val toonCodec     = Schema[Person].derive(ToonFormat)        // TOON (LLM-optimized)
+val msgpackCodec  = Schema[Person].derive(MessagePackFormat) // MessagePack
+val protobufCodec = Schema[Person].derive(ProtobufFormat)    // Protobuf
+val thriftCodec   = Schema[Person].derive(ThriftFormat)      // Thrift
 ```
 
 ### Key Features
 
-- **Universal Data Formats**: JSON built in, plus Avro, BSON, CSV, MessagePack, Thrift, TOON, XML, and YAML as separate modules, with Protobuf planned.
+- **Universal Data Formats**: JSON built in, plus Avro, BSON, CSV, MessagePack, Protobuf, Thrift, TOON, XML, and YAML as separate modules.
 - **High Performance**: Register-based design stores primitives directly in byte arrays, enabling zero-allocation serialization.
 - **Reflective Optics**: Type-safe lenses, prisms, and traversals with embedded structural metadata.
 - **Automatic Derivation**: Derive type class instances for any type with a schema.

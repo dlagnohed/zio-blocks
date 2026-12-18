@@ -54,8 +54,8 @@ Decoding never throws for bad input. It returns an `Either`, and the message of 
 
 ## One Schema, Many Formats
 
-![Diagram: the case class Customer leads, through Schema.derived, to one Schema[Customer], and four arrows lead from it to JSON (toJsonString and fromJson, built into the schema block), other formats (YAML, Avro, BSON, CSV, MessagePack, Thrift, TOON and XML, each derived with derive(Format) or derive(Deriver) in its own block), schema features (optics, patches, schema evolution and toJsonSchema), and other blocks (SQL rows and Config files).](./img/one-schema-light.svg#gh-light-mode-only)
-![Diagram: the case class Customer leads, through Schema.derived, to one Schema[Customer], and four arrows lead from it to JSON (toJsonString and fromJson, built into the schema block), other formats (YAML, Avro, BSON, CSV, MessagePack, Thrift, TOON and XML, each derived with derive(Format) or derive(Deriver) in its own block), schema features (optics, patches, schema evolution and toJsonSchema), and other blocks (SQL rows and Config files).](./img/one-schema-dark.svg#gh-dark-mode-only)
+![Diagram: the case class Customer leads, through Schema.derived, to one Schema[Customer], and four arrows lead from it to JSON (toJsonString and fromJson, built into the schema block), other formats (YAML, Avro, BSON, CSV, MessagePack, Protobuf, Thrift, TOON and XML, each derived with derive(Format) or derive(Deriver) in its own block), schema features (optics, patches, schema evolution and toJsonSchema), and other blocks (SQL rows and Config files).](./img/one-schema-light.svg#gh-light-mode-only)
+![Diagram: the case class Customer leads, through Schema.derived, to one Schema[Customer], and four arrows lead from it to JSON (toJsonString and fromJson, built into the schema block), other formats (YAML, Avro, BSON, CSV, MessagePack, Protobuf, Thrift, TOON and XML, each derived with derive(Format) or derive(Deriver) in its own block), schema features (optics, patches, schema evolution and toJsonSchema), and other blocks (SQL rows and Config files).](./img/one-schema-dark.svg#gh-dark-mode-only)
 
 One `Schema[Customer]` describes the type once, and every format, schema feature and block that needs to read or write `Customer` starts from it.
 
@@ -73,7 +73,7 @@ The codec encodes `alice` to YAML bytes:
 println(new String(yamlCodec.encode(alice), "UTF-8"))
 ```
 
-Avro, BSON, CSV, MessagePack, Thrift, TOON and XML work the same way; [Built-in Formats and Codecs](../../reference/schema/built-in-codecs/index.md) lists them all.
+Avro, BSON, CSV, MessagePack, Protobuf, Thrift, TOON and XML work the same way; [Built-in Formats and Codecs](../../reference/schema/built-in-codecs/index.md) lists them all.
 
 ## What Else a Schema Gives You
 

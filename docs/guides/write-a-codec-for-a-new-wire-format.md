@@ -13,7 +13,7 @@ keywords:
 
 In this guide, we write a codec for a small binary format that ZIO Blocks does not ship, and we package it as a [`BinaryFormat`](../reference/schema/format.md) so that any type with a `Schema` gets it through `Schema#derive`, exactly like `derive(JsonFormat)`. By the end, an IoT gateway's sensor readings encode to a compact, length-prefixed binary message and decode back, a broken message fails with an error that names the field that broke (such as `.readings.at(1).takenAt`), and per-type overrides with `Deriver#withInstance` work as they do for the built-in formats.
 
-The same steps apply to any format you need to integrate: Protobuf, DynamoDB's `AttributeValue`, a message broker's payload, CBOR or an in-house protocol. We build the format one schema node at a time: primitives, records, variants, collections, wrappers, then the format singleton, error paths, recursion and overrides. The guide uses only public API, so the code works from your own module on every Scala version ZIO Blocks supports.
+The same steps apply to any format you need to integrate: DynamoDB's `AttributeValue`, a message broker's payload, CBOR or an in-house protocol. We build the format one schema node at a time: primitives, records, variants, collections, wrappers, then the format singleton, error paths, recursion and overrides. The guide uses only public API, so the code works from your own module on every Scala version ZIO Blocks supports.
 
 We cover:
 
@@ -72,7 +72,7 @@ def readBatch(in: ByteBuffer): GatewayBatch = {
 }
 ```
 
-Every new message type needs two more functions, and every new field means editing both of them in the same order; nothing checks that they agree. When a message arrives cut off, `readBatch` throws a `BufferUnderflowException` that says nothing about which reading or which field was missing. A library author is worse off still: a Protobuf or DynamoDB integration has to handle types its users define, which no hand-written function can know about. This guide writes the answer down.
+Every new message type needs two more functions, and every new field means editing both of them in the same order; nothing checks that they agree. When a message arrives cut off, `readBatch` throws a `BufferUnderflowException` that says nothing about which reading or which field was missing. A library author is worse off still: a DynamoDB or CBOR integration has to handle types its users define, which no hand-written function can know about. This guide writes the answer down.
 
 ZIO Blocks already knows the shape of every type that has a `Schema`. A [`Deriver`](../reference/schema/type-class-derivation.md) turns that shape into codecs: we write one function per kind of schema node (primitive, record, variant, sequence, map, wrapper, dynamic value), and derivation combines them for any type.
 
@@ -733,7 +733,7 @@ All runnable code from this guide is in [`schema-examples/src/main/scala/customw
 
 The packed format is deliberately small. A production format usually adds the following, and the built-in formats show how:
 
-- **Schema evolution.** The format writes no field names or tags, so adding, removing or reordering a field breaks every reader that uses the old schema. Avro writes a schema next to the data, and Protobuf numbers its fields; see [Schema Evolution](../reference/schema/schema-evolution/index.md) for what ZIO Blocks offers on the schema side.
+- **Schema evolution.** The format writes no field names or tags, so adding, removing or reordering a field breaks every reader that uses the old schema. Avro writes a schema next to the data, and [Protobuf numbers its fields](../reference/schema/built-in-codecs/protobuf.md#field-numbers); see [Schema Evolution](../reference/schema/schema-evolution/index.md) for what ZIO Blocks offers on the schema side.
 - **Modifiers and defaults.** The deriver ignores the `modifiers` and `defaultValue` it receives, so `Modifier.rename` and default values change nothing. A format with field names reads them here, as `JsonCodecDeriver` does.
 - **Performance.** Every field passes through `Register[Any]`, which boxes primitive values, and every element of a primitive array is boxed too. The built-in codecs write specialized code for each primitive type and for primitive arrays.
 - **Buffer sizing.** `PackedCodec#encodeToBuffer` allocates a fixed capacity. A real format computes the encoded size first or writes to a growing buffer.

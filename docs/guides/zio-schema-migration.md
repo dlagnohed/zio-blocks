@@ -67,6 +67,8 @@ libraryDependencies += "dev.zio" %% "zio-blocks-schema-thrift"      % "@VERSION@
 libraryDependencies += "dev.zio" %% "zio-blocks-schema-bson"        % "@VERSION@"
 // ZIO Blocks schema messagepack module
 libraryDependencies += "dev.zio" %% "zio-blocks-schema-messagepack" % "@VERSION@"
+// ZIO Blocks schema protobuf module
+libraryDependencies += "dev.zio" %% "zio-blocks-schema-protobuf"    % "@VERSION@"
 // ZIO Blocks schema toon module
 libraryDependencies += "dev.zio" %% "zio-blocks-schema-toon"        % "@VERSION@"
 // ZIO Blocks schema yaml module
@@ -646,7 +648,7 @@ object Message {
 }
 ```
 
-Among the built-in codecs, only the XML codec (`xml.attribute`, `xml.namespace.uri` and `xml.namespace.prefix`) and the SQL module (`sql.table_name`, `sql.inline_fields` and `sql.inline`) read `Modifier.config` keys; the others ignore them. For any other key, the modifier carries settings for a deriver that you write (see [Migrating Type Class Derivation](#migrating-type-class-derivation)), which finds them on the schema's fields:
+Among the built-in codecs, only the XML codec (`xml.attribute`, `xml.namespace.uri` and `xml.namespace.prefix`), the Protobuf codec (`protobuf.field-id`, which numbers the fields above) and the SQL module (`sql.table_name`, `sql.inline_fields` and `sql.inline`) read `Modifier.config` keys; the others ignore them. For any other key, the modifier carries settings for a deriver that you write (see [Migrating Type Class Derivation](#migrating-type-class-derivation)), which finds them on the schema's fields:
 
 ```scala mdoc
 Message.schema.reflect.asRecord.get.fields.foreach { field =>
@@ -740,15 +742,19 @@ val protoCodec: BinaryCodec[Person] = ProtobufCodec.protobufCodec(Person.schema)
 import zio.blocks.schema._
 import zio.blocks.schema.json.{JsonCodec, JsonFormat}
 import zio.blocks.schema.avro.{AvroCodec, AvroFormat}
+import zio.blocks.schema.protobuf.{ProtobufCodec, ProtobufFormat}
 
 final case class Person(name: String, age: Int)
 object Person {
   implicit val schema: Schema[Person] = Schema.derived[Person]
 }
 
-val jsonCodec: JsonCodec[Person] = Person.schema.derive(JsonFormat)
-val avroCodec: AvroCodec[Person] = Person.schema.derive(AvroFormat)
+val jsonCodec: JsonCodec[Person]      = Person.schema.derive(JsonFormat)
+val avroCodec: AvroCodec[Person]      = Person.schema.derive(AvroFormat)
+val protoCodec: ProtobufCodec[Person] = Person.schema.derive(ProtobufFormat)
 ```
+
+ZIO Schema's `ProtobufCodec.protobufCodec(schema)` maps to `Schema#derive(ProtobufFormat)` from the `zio-blocks-schema-protobuf` module, which also renders a `.proto` file for the type ([Protobuf Codec Module](../reference/schema/built-in-codecs/protobuf.md)). The new module was not designed to read bytes that `zio-schema-protobuf` wrote: to keep data that the old codec stored, decode it with the old codec and encode it again with the new one.
 
 Each call to `Schema#derive` derives a new codec, so keep the result, for example in an implicit `val`. `Schema#getInstance(format)` derives the codec on first use and caches it in the schema, and `Schema#jsonCodec` is the cached JSON codec:
 

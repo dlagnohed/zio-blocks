@@ -64,7 +64,7 @@ abstract class TextFormat[TC[A] <: TextCodec[A]](val mimeType: String, val deriv
 }
 ```
 
-**BinaryFormat** — Encodes and decodes data as bytes (`ByteBuffer`). Used for binary formats (Avro, Thrift, MessagePack) and also for the text-based formats whose codecs read and write UTF-8 bytes (JSON, YAML, XML, TOON).
+**BinaryFormat** — Encodes and decodes data as bytes (`ByteBuffer`). Used for binary formats (Avro, Thrift, MessagePack, Protobuf) and also for the text-based formats whose codecs read and write UTF-8 bytes (JSON, YAML, XML, TOON).
 
 **TextFormat** — Encodes and decodes data as characters (`CharBuffer`). Among the built-in formats, only CSV (`CsvFormat`) is a `TextFormat`.
 

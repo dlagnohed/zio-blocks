@@ -27,7 +27,7 @@ test('build writes site.json with the version substituted and copies brand asset
   ]);
   const serialization = site.categories.find((c) => c.name === 'Schemas & Serialization');
   assert.deepEqual(serialization.blocks.map((x) => x.name), [
-    'Schema', 'Avro Codec', 'BSON Codec', 'CSV Codec', 'MessagePack Codec', 'Thrift Codec', 'TOON Codec', 'XML Codec', 'YAML Codec',
+    'Schema', 'Avro Codec', 'BSON Codec', 'CSV Codec', 'MessagePack Codec', 'Protobuf Codec', 'Thrift Codec', 'TOON Codec', 'XML Codec', 'YAML Codec',
   ]);
   assert.equal(typeof serialization.note, 'string'); // the docs note about the format modules
   assert.deepEqual(site.categories.find((c) => c.name === 'Types & Abstractions').blocks.map((x) => x.name), ['Chunk', 'Maybe', 'Combinators', 'TypeId']);
@@ -44,7 +44,7 @@ test('build writes site.json with the version substituted and copies brand asset
   assert.deepEqual(site.reference.map((g) => g.name), names);
   const schema = ref['Schemas & Serialization'].find((x) => x.name === 'Schema');
   assert.deepEqual(ref['Schemas & Serialization'].map((x) => x.name), ['Schema']);
-  assert.equal(schema.related.length, 8);
+  assert.equal(schema.related.length, 9);
   assert.ok(schema.related.every((r) => / Codec$/.test(r.name)));
   assert.deepEqual(ref['Resource Management'].map((x) => x.name), ['Scope']);
   assert.deepEqual(ref['Dependency Injection'].map((x) => x.name), ['Wire', 'Context']);

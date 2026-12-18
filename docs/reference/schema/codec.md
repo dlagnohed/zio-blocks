@@ -3,7 +3,7 @@ id: codec
 title: "Codec"
 ---
 
-`Codec[DecodeInput, EncodeOutput, Value]` is the base abstraction for encoding and decoding values between a specific input representation and a specific output representation. It forms the foundation of ZIO Blocks' multi-format serialization system, enabling a single `Schema[A]` to derive codecs for JSON, Avro, TOON, MessagePack, Thrift, and other formats integrated through `Codec`/`Format`. BSON's `BsonCodec` is not a subtype of `codec.Codec` because it operates on native `BsonReader`, `BsonWriter`, and `BsonValue` APIs. It nevertheless participates in shared type-class derivation through `Schema[A].derive(BsonCodecDeriver)`; `BsonSchemaCodec` remains a compatibility facade.
+`Codec[DecodeInput, EncodeOutput, Value]` is the base abstraction for encoding and decoding values between a specific input representation and a specific output representation. It forms the foundation of ZIO Blocks' multi-format serialization system, enabling a single `Schema[A]` to derive codecs for JSON, Avro, TOON, MessagePack, Protobuf, Thrift, and other formats integrated through `Codec`/`Format`. BSON's `BsonCodec` is not a subtype of `codec.Codec` because it operates on native `BsonReader`, `BsonWriter`, and `BsonValue` APIs. It nevertheless participates in shared type-class derivation through `Schema[A].derive(BsonCodecDeriver)`; `BsonSchemaCodec` remains a compatibility facade.
 
 ## Overview
 
@@ -63,6 +63,8 @@ libraryDependencies += "dev.zio" %% "zio-blocks-schema-bson"        % "@VERSION@
 libraryDependencies += "dev.zio" %% "zio-blocks-schema-csv"         % "@VERSION@"
 // ZIO Blocks schema messagepack module
 libraryDependencies += "dev.zio" %% "zio-blocks-schema-messagepack" % "@VERSION@"
+// ZIO Blocks schema protobuf module
+libraryDependencies += "dev.zio" %% "zio-blocks-schema-protobuf"    % "@VERSION@"
 // ZIO Blocks schema thrift module
 libraryDependencies += "dev.zio" %% "zio-blocks-schema-thrift"      % "@VERSION@"
 // ZIO Blocks schema toon module
@@ -92,6 +94,7 @@ Codec[DecodeInput, EncodeOutput, Value]
 │   ├── AvroCodec[A]                   
 │   ├── JsonCodec[A]                    
 │   ├── MessagePackCodec[A]         
+│   ├── ProtobufCodec[A]
 │   ├── ThriftCodec[A]               
 │   ├── ToonCodec[A]                  
 │   ├── XmlCodec[A]         
@@ -112,7 +115,7 @@ abstract class BinaryCodec[A] extends Codec[ByteBuffer, ByteBuffer, A]
 abstract class TextCodec[A] extends Codec[CharBuffer, CharBuffer, A]
 ```
 
-Most built-in codecs (JSON, Avro, TOON, MessagePack, Thrift, XML and YAML) extend `BinaryCodec`. Despite JSON being a text format, the JSON codec operates on UTF-8 encoded bytes for performance. BSON extends neither: its `BsonCodec` is a pair of a BSON encoder and a BSON decoder.
+Most built-in codecs (JSON, Avro, TOON, MessagePack, Protobuf, Thrift, XML and YAML) extend `BinaryCodec`. Despite JSON being a text format, the JSON codec operates on UTF-8 encoded bytes for performance. BSON extends neither: its `BsonCodec` is a pair of a BSON encoder and a BSON decoder.
 
 `TextCodec` is for formats that operate on character data rather than raw bytes. The built-in CSV codec, `CsvCodec`, extends it, and custom text-based formats can extend it too.
 
@@ -361,7 +364,7 @@ val fromStr: Either[SchemaError, Person] = codec.decode("name: Alice\nage: 30")
 
 ### Summary of Convenience Methods
 
-`BinaryCodec` subclasses (JSON, TOON, MessagePack, Avro, Thrift) expose the following convenience overloads (availability may vary by format):
+`BinaryCodec` subclasses (JSON, TOON, MessagePack, Protobuf, Avro, Thrift) expose the following convenience overloads (availability may vary by format):
 
 | Method                                                                   | Description                                      |
 |--------------------------------------------------------------------------|--------------------------------------------------|

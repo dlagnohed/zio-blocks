@@ -88,6 +88,7 @@ JSON support is built into `zio-blocks-schema`; the modules below add further fo
 | [BSON Codec](./reference/schema/built-in-codecs/bson.md) | `zio-blocks-schema-bson` | JVM | 3.x | MongoDB-compatible BSON serialization with native type support |
 | [CSV Codec](./reference/schema/built-in-codecs/csv.md) | `zio-blocks-schema-csv` | JVM · JS | 3.x | RFC 4180-compliant CSV serialization |
 | [MessagePack Codec](./reference/schema/built-in-codecs/messagepack.md) | `zio-blocks-schema-messagepack` | JVM · JS | 3.x | Compact binary serialization with optimized streaming |
+| [Protobuf Codec](./reference/schema/built-in-codecs/protobuf.md) | `zio-blocks-schema-protobuf` | JVM · JS | 3.x | Protocol Buffers (proto3) serialization with `.proto` file generation |
 | [Thrift Codec](./reference/schema/built-in-codecs/thrift.md) | `zio-blocks-schema-thrift` | JVM | 3.x | Apache Thrift binary serialization with TBinaryProtocol |
 | [TOON Codec](./reference/schema/built-in-codecs/toon.md) | `zio-blocks-schema-toon` | JVM · JS | 3.x | Token-oriented notation 30–60% smaller than JSON, tuned for LLM prompts |
 | [XML Codec](./reference/schema/built-in-codecs/xml.md) | `zio-blocks-schema-xml` | JVM · JS | 3.x | Zero-dependency XML serialization with fluent navigation and patching |
@@ -174,7 +175,7 @@ Every block in the catalog above links to its own reference page. The blocks
 large enough to have several pages start from an overview:
 
 - [Schema](./reference/schema/index.md) - core type system, dynamic values, optics, validation, and schema evolution
-  - [Built-in Codecs](./reference/schema/built-in-codecs/index.md) - JSON, Avro, BSON, CSV, MessagePack, Thrift, TOON, XML, and YAML
+  - [Built-in Codecs](./reference/schema/built-in-codecs/index.md) - JSON, Avro, BSON, CSV, MessagePack, Protobuf, Thrift, TOON, XML, and YAML
   - [Schema Evolution](./reference/schema/schema-evolution/index.md) - one-way and bidirectional type-safe conversions
 - [Telemetry](./reference/telemetry/index.md) - tracing, logging, metrics, and OTLP export
 - [SQL](./reference/sql/index.md) - codecs, fragments, tables, repositories, transactors, and dialects

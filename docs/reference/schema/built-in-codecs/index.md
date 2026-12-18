@@ -15,17 +15,18 @@ ZIO Blocks Schema provides codec derivation for multiple serialization formats. 
 
 Here's a summary of the codecs currently supported by ZIO Blocks. Most codecs provide a `BinaryFormat` or `TextFormat`; BSON provides a `Deriver` because it operates on native BSON readers, writers, and values. See the dedicated documentation for details:
 
-| Derivation API      | Codec Type            | MIME Type             | Module                          | Documentation                   |
-|---------------------|-----------------------|-----------------------|---------------------------------|---------------------------------|
-| `JsonFormat`        | `JsonCodec[A]`        | `application/json`    | `zio-blocks-schema`             | [JSON](./json/index.md)         |
-| `AvroFormat`        | `AvroCodec[A]`        | `application/avro`    | `zio-blocks-schema-avro`        | [Avro](./avro.md)               |
-| `BsonCodecDeriver`  | `BsonCodec[A]`        | `application/bson`    | `zio-blocks-schema-bson`        | [BSON](./bson.md)               |
-| `CsvFormat`         | `CsvCodec[A]`         | `text/csv`            | `zio-blocks-schema-csv`         | [CSV](./csv.md)                 |
-| `MessagePackFormat` | `MessagePackCodec[A]` | `application/msgpack` | `zio-blocks-schema-messagepack` | [MessagePack](./messagepack.md) |
-| `ThriftFormat`      | `ThriftCodec[A]`      | `application/thrift`  | `zio-blocks-schema-thrift`      | [Thrift](./thrift.md)           |
-| `ToonFormat`        | `ToonCodec[A]`        | `text/toon`           | `zio-blocks-schema-toon`        | [TOON](./toon.md)               |
-| `XmlFormat`         | `XmlCodec[A]`         | `application/xml`     | `zio-blocks-schema-xml`         | [XML](./xml.md)                 |
-| `YamlFormat`        | `YamlCodec[A]`        | `application/yaml`    | `zio-blocks-schema-yaml`        | [YAML](./yaml.md)               |
+| Derivation API      | Codec Type            | MIME Type              | Module                          | Documentation                   |
+|---------------------|-----------------------|------------------------|---------------------------------|---------------------------------|
+| `JsonFormat`        | `JsonCodec[A]`        | `application/json`     | `zio-blocks-schema`             | [JSON](./json/index.md)         |
+| `AvroFormat`        | `AvroCodec[A]`        | `application/avro`     | `zio-blocks-schema-avro`        | [Avro](./avro.md)               |
+| `BsonCodecDeriver`  | `BsonCodec[A]`        | `application/bson`     | `zio-blocks-schema-bson`        | [BSON](./bson.md)               |
+| `CsvFormat`         | `CsvCodec[A]`         | `text/csv`             | `zio-blocks-schema-csv`         | [CSV](./csv.md)                 |
+| `MessagePackFormat` | `MessagePackCodec[A]` | `application/msgpack`  | `zio-blocks-schema-messagepack` | [MessagePack](./messagepack.md) |
+| `ProtobufFormat`    | `ProtobufCodec[A]`    | `application/protobuf` | `zio-blocks-schema-protobuf`    | [Protobuf](./protobuf.md)       |
+| `ThriftFormat`      | `ThriftCodec[A]`      | `application/thrift`   | `zio-blocks-schema-thrift`      | [Thrift](./thrift.md)           |
+| `ToonFormat`        | `ToonCodec[A]`        | `text/toon`            | `zio-blocks-schema-toon`        | [TOON](./toon.md)               |
+| `XmlFormat`         | `XmlCodec[A]`         | `application/xml`      | `zio-blocks-schema-xml`         | [XML](./xml.md)                 |
+| `YamlFormat`        | `YamlCodec[A]`        | `application/yaml`     | `zio-blocks-schema-yaml`        | [YAML](./yaml.md)               |
 
 The module names above are for Scala 3.9. On Scala 3.10 and newer, use the `zio-blocks-next-` modules instead, for example `zio-blocks-next-schema-yaml`, and add `scalacOptions += "-experimental"` (see [How to Add ZIO Blocks to Your Build](../../../getting-started/installation.md)).
 
@@ -72,6 +73,7 @@ For format-specific limitations, see the dedicated codec documentation.
 | JSON        | ✓   | ✓        |
 | TOON        | ✓   | ✓        |
 | MessagePack | ✓   | ✓        |
+| Protobuf    | ✓   | ✓        |
 | CSV         | ✓   | ✓        |
 | XML         | ✓   | ✓        |
 | YAML        | ✓   | ✓        |

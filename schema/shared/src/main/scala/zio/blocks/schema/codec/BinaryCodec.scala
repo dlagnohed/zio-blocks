@@ -20,8 +20,8 @@ import java.nio.ByteBuffer
 
 /**
  * A [[Codec]] that decodes from and encodes into a `ByteBuffer`. The codecs of
- * every [[BinaryFormat]] extend it: JSON, Avro, MessagePack, Thrift, TOON, XML
- * and YAML, where the text-based ones read and write UTF-8 bytes.
+ * every [[BinaryFormat]] extend it: JSON, Avro, MessagePack, Protobuf, Thrift,
+ * TOON, XML and YAML, where the text-based ones read and write UTF-8 bytes.
  *
  * @tparam A
  *   The type of values being encoded or decoded.
