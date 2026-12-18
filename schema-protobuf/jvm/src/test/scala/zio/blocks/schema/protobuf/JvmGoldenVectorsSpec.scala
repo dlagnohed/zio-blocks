@@ -19,13 +19,15 @@ package zio.blocks.schema.protobuf
 import com.google.protobuf.{DoubleValue, DynamicMessage, FloatValue}
 import zio.ZIO
 import zio.blocks.schema.SchemaBaseSpec
+import zio.blocks.schema.protobuf.NanPayloads._
 import zio.blocks.schema.protobuf.ProtobufTestUtils._
 import zio.test._
 
 /**
- * The golden vectors of NaNs with a payload, which only the JVM keeps (design
- * 4.2): Scala.js turns every NaN into the canonical one (`JsFloatSpec`), so
- * the shared `GoldenVectors` hold only the canonical NaN.
+ * The golden vectors of NaNs with a payload, quiet and signaling, which the
+ * JVM keeps bit for bit in every position, as protobuf-java does (design
+ * 4.2). Scala.js keeps them only in some positions (`JsFloatSpec`), so the
+ * shared `GoldenVectors` hold only the canonical NaN.
  */
 object JvmGoldenVectorsSpec extends SchemaBaseSpec {
   private[this] val floatNaN  = java.lang.Float.intBitsToFloat(0x7fc00001)
@@ -34,11 +36,54 @@ object JvmGoldenVectorsSpec extends SchemaBaseSpec {
   private[this] final val floatHex  = "0d 01 00 c0 7f"
   private[this] final val doubleHex = "09 01 00 00 00 00 00 f8 7f"
 
+  private[this] val signalingFloatNaN  = java.lang.Float.intBitsToFloat(SignalingFloat)
+  private[this] val signalingDoubleNaN = java.lang.Double.longBitsToDouble(SignalingDouble)
+
+  private[this] final val signalingFloatHex  = "0d 01 00 80 7f"
+  private[this] final val signalingDoubleHex = "09 01 00 00 00 00 00 f0 7f"
+
   /** protobuf-java parses `hex` on protoc's descriptor of `codec`'s file and writes the same bytes back. */
   private[this] def reserialized(codec: ProtobufCodec[?], hex: String): String = {
     val root = Protoc.rootMessage(codec.protoFile("interop.v1"))
     toHex(DynamicMessage.parseFrom(root, fromHex(hex)).toByteArray)
   }
+
+  /**
+   * The codec decodes the position's bytes for each NaN to its exact bits,
+   * re-encodes them, encodes a value holding the NaN to the same bytes, and
+   * protobuf-java writes back the bytes it parses.
+   */
+  private[this] def floatPosition[A](position: FloatPosition[A]): Spec[Any, Throwable] =
+    test(s"${position.name} keeps every bit of a quiet and a signaling NaN, as protobuf-java does") {
+      ZIO.attemptBlocking {
+        List(QuietFloat, SignalingFloat).map { bits =>
+          val hex     = normalize(position.hex(bits))
+          val decoded = position.codec.decode(fromHex(hex))
+          assertTrue(
+            decoded.map(position.bitsOf) == Right(bits),
+            decoded.map(value => toHex(position.codec.encode(value))) == Right(hex),
+            toHex(position.codec.encode(position.value(java.lang.Float.intBitsToFloat(bits)))) == hex,
+            reserialized(position.codec, hex) == hex
+          )
+        }.reduce(_ && _)
+      }
+    }
+
+  private[this] def doublePosition[A](position: DoublePosition[A]): Spec[Any, Throwable] =
+    test(s"${position.name} keeps every bit of a quiet and a signaling NaN, as protobuf-java does") {
+      ZIO.attemptBlocking {
+        List(QuietDouble, SignalingDouble).map { bits =>
+          val hex     = normalize(position.hex(bits))
+          val decoded = position.codec.decode(fromHex(hex))
+          assertTrue(
+            decoded.map(position.bitsOf) == Right(bits),
+            decoded.map(value => toHex(position.codec.encode(value))) == Right(hex),
+            toHex(position.codec.encode(position.value(java.lang.Double.longBitsToDouble(bits)))) == hex,
+            reserialized(position.codec, hex) == hex
+          )
+        }.reduce(_ && _)
+      }
+    }
 
   def spec: Spec[TestEnvironment, Any] = suite("JvmGoldenVectorsSpec")(
     test("Float.intBitsToFloat(0x7fc00001) as a root is 0d 01 00 c0 7f, and decoding keeps its bits") {
@@ -70,6 +115,34 @@ object JvmGoldenVectorsSpec extends SchemaBaseSpec {
           reserialized(codecOf[Double], doubleHex) == doubleHex
         )
       }
-    }
+    },
+    test("Float.intBitsToFloat(0x7f800001), a signaling NaN, as a root is 0d 01 00 80 7f, and decoding keeps its bits") {
+      val codec = codecOf[Float]
+      roundTrip(signalingFloatNaN, signalingFloatHex, codec) &&
+      assertTrue(codec.decode(fromHex(signalingFloatHex)).map(floatBits) == Right(SignalingFloat))
+    },
+    test(
+      "Double.longBitsToDouble(0x7ff0000000000001L), a signaling NaN, as a root is 09 01 00 00 00 00 00 f0 7f, and decoding keeps its bits"
+    ) {
+      val codec = codecOf[Double]
+      roundTrip(signalingDoubleNaN, signalingDoubleHex, codec) &&
+      assertTrue(codec.decode(fromHex(signalingDoubleHex)).map(doubleBits) == Right(SignalingDouble))
+    },
+    test("protobuf-java keeps the signaling Float and Double NaNs and writes the same bytes") {
+      ZIO.attemptBlocking {
+        val float  = FloatValue.parseFrom(fromHex(signalingFloatHex))
+        val double = DoubleValue.parseFrom(fromHex(signalingDoubleHex))
+        assertTrue(
+          floatBits(float.getValue) == SignalingFloat,
+          toHex(float.toByteArray) == signalingFloatHex,
+          reserialized(codecOf[Float], signalingFloatHex) == signalingFloatHex,
+          doubleBits(double.getValue) == SignalingDouble,
+          toHex(double.toByteArray) == signalingDoubleHex,
+          reserialized(codecOf[Double], signalingDoubleHex) == signalingDoubleHex
+        )
+      }
+    },
+    suite("each position of a Float")(floatPositions.map(floatPosition(_))*),
+    suite("each position of a Double")(doublePositions.map(doublePosition(_))*)
   )
 }

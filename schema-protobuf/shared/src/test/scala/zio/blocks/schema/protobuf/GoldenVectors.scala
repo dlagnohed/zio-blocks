@@ -28,7 +28,8 @@ import java.util.{Currency, UUID}
  * The JVM and JS runs check every entry (`GoldenVectorsSpec`), the `.proto`
  * tests compile each entry's `protoFile`, and the protobuf-java interop tests
  * replay every entry through Google's implementation. NaN payloads are not
- * here: Scala.js does not keep them (`JvmGoldenVectorsSpec`).
+ * here, because Scala.js keeps them only in some positions: `NanPayloads`
+ * lists the positions, and `JvmGoldenVectorsSpec` and `JsFloatSpec` check them.
  */
 object GoldenVectors {
 
